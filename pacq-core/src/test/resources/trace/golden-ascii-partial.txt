@@ -1,0 +1,4 @@
+STRUCTURE @0+8
++-- DATA #1 @0+4 41424344
+`-- UNKNOWN @4+2 eeff
+!! parse failed at byte offset 6

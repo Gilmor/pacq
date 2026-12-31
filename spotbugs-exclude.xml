@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SpotBugs false-positive exclusions for the PACQ project.
+
+  EI_EXPOSE_REP / EI_EXPOSE_REP2 on Vavr io.vavr.collection.List components:
+  SpotBugs treats io.vavr.collection.List as a mutable JDK collection because it does not
+  know about Vavr's immutability contract. All FieldNode records use io.vavr.collection.List
+  which is structurally immutable (persistent data structure), so no defensive copy is needed.
+-->
+<FindBugsFilter>
+
+    <!-- FieldNode record variants: children() is io.vavr.collection.List (immutable) -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+        <Class name="~dev\.pacq\.core\.field\.(DataNode|StructureNode|LengthNode|SeparatorNode|PaddingNode|ChecksumNode|UnknownNode)"/>
+        <Field name="children"/>
+    </Match>
+
+    <!--
+        PacqError record variants: causes() is io.vavr.collection.List (immutable), same rationale
+        as the FieldNode entry above.
+    -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+        <Class name="~dev\.pacq\.core\.outcome\.(ParseError|SerializationError)"/>
+        <Field name="causes"/>
+    </Match>
+
+    <!--
+        TraceNode: children() is io.vavr.collection.List (immutable), same rationale as the
+        FieldNode entry above.
+    -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+        <Class name="dev.pacq.core.trace.TraceNode"/>
+        <Field name="children"/>
+    </Match>
+
+</FindBugsFilter>

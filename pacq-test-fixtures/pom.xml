@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the pacq authors
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+             https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>dev.pacq</groupId>
+        <artifactId>pacq-parent</artifactId>
+        <version>0.1.0</version>
+    </parent>
+
+    <artifactId>pacq-test-fixtures</artifactId>
+    <packaging>jar</packaging>
+
+    <name>pacq-test-fixtures</name>
+    <description>PACQ test fixtures — shared test helpers and conformance fixtures (not published in release deploy)</description>
+
+    <properties>
+        <!--
+            Internal test helper, never published: neither installed nor deployed.
+        -->
+        <maven.install.skip>true</maven.install.skip>
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
+    <build>
+        <plugins>
+            <!--
+                This module's main module-info.java requires org.junit.jupiter.api directly
+                (unusual, but intentional — see the junit-jupiter-api dependency comment below).
+                That makes Surefire's module-path auto-detection treat the test run as modular,
+                which trips a JPMS split between the JUnit Platform's own internal modules and
+                Surefire's dynamically-added test classes. Running tests on the classpath instead
+                sidesteps the split without weakening the module's own exports/requires.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <useModulePath>false</useModulePath>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <dependencies>
+        <!--
+            junit-jupiter-api (not the aggregator junit-jupiter) so the JPMS 'requires org.junit.jupiter.api'
+            in module-info.java matches the declared artifact exactly.
+            Compile scope so downstream test-scoped dependencies can use it.
+        -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+        </dependency>
+        <!-- JSpecify: nullness annotation on the public FixtureLoader -->
+        <dependency>
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
+        </dependency>
+        <!--
+            junit-jupiter (aggregator: api + params + engine), test scope only, so this
+            module's OWN tests have a Jupiter engine to run against. junit-jupiter-api above is
+            compile-scope for a different reason (so it propagates transitively to downstream
+            test-scope consumers of this module) — it does not, by itself, pull in the engine
+            needed to execute tests in this module.
+        -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+</project>

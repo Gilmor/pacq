@@ -1,0 +1,33 @@
+# Maven
+target/
+*.class
+*.jar
+*.war
+*.ear
+*.iml
+
+# IDE - IntelliJ
+.idea/
+out/
+
+# IDE - Eclipse
+.project
+.classpath
+.settings/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# IDE - VS Code
+.vscode/
+
+# JaCoCo / OWASP reports
+dependency-check-report.*
+
+# Local environment
+.env
+

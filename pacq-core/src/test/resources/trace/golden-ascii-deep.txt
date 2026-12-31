@@ -1,0 +1,8 @@
+STRUCTURE @60+6
++-- STRUCTURE #1 @60+4
+|   `-- STRUCTURE #2 @60+4
+|       `-- STRUCTURE #3 @60+4
+|           `-- STRUCTURE #4 @60+4
+|               `-- STRUCTURE #5 @60+4
+|                   `-- DATA #6 @60+4 deadbeef
+`-- DATA #9 @64+2 ff00
