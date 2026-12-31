@@ -1,96 +1,47 @@
 # Contributing to PACQ
 
-Thank you for considering a contribution to PACQ.
+Bug reports, questions and pull requests are welcome. For a bigger change, open an issue first, so that we agree on it before you write it. Report a vulnerability as [SECURITY.md](SECURITY.md) says, not in an issue.
 
-## Getting Started
+## No real card data
 
-### Prerequisites
+Never put real card data, or messages from a real system, into an issue, a test or a commit. Use invented values or public test card numbers, such as `4111111111111111`. A test scans the resources of the modules, the README and the docs for numbers that look like a card; add an invented one to [the list](pacq-test-fixtures/src/test/resources/scrub/synthetic-allowlist.txt) with the reason.
 
-- Java 17+ (OpenJDK or Temurin recommended)
-- Git
+## Build
 
-### Building
-
-**Always build through the Maven wrapper — never bare `mvn`:**
+You need a JDK 17 or newer. The wrapper downloads Maven:
 
 ```bash
 ./mvnw verify
 ```
 
-`pacq-test-fixtures` is never installed; single-module runs must add `-am`, e.g. `./mvnw -pl pacq-core -am test`.
+It compiles with ErrorProne, runs the tests, and checks the code coverage (80 % of instructions), SpotBugs, the Javadoc and the license headers.
 
-The `maven-enforcer-plugin` rejects Maven < 3.9 and Java < 17. The wrapper downloads Maven 3.9.9 automatically on first use.
-
-The full gate chain run by `./mvnw verify`:
-
-1. `maven-enforcer-plugin` — Maven >= 3.9, Java >= 17
-2. `maven-compiler-plugin` — Java 17 release, ErrorProne static analysis
-3. `maven-surefire-plugin` — JUnit 5 unit tests
-4. `jacoco-maven-plugin` — code coverage (>= 80% instruction ratio, enforced once code is present)
-5. `spotbugs-maven-plugin` — SpotBugs static analysis (effort=Max, threshold=Low)
-6. `maven-javadoc-plugin` — Javadoc completeness (`-Xdoclint:all`)
-7. `license-maven-plugin` — Apache 2.0 header on every `.java` file
-
-### CI-only gate (GitHub Actions, not run locally by default)
+For one module add `-am`, because `pacq-test-fixtures` is never installed:
 
 ```bash
-NVD_API_KEY=<your_key> ./mvnw verify -Pci
+./mvnw -pl pacq-core -am test
 ```
 
-This adds OWASP dependency-check with NVD API key access. It is not required for local development.
+## Pull requests
 
-## Branch & PR Policy
+- Every change to `main` goes through a pull request with a green `./mvnw verify`.
+- Start the title with `feat:`, `fix:`, `docs:`, `refactor:`, `test:` or `chore:`.
+- Describe a change users can see in [CHANGELOG.md](CHANGELOG.md) under `Unreleased`.
 
-- **No direct commits to `main`.** All changes go through pull requests.
-- **Squash merge preferred** for single-commit changes; merge commit allowed for multi-step changes.
-- **PR title** should follow conventional commit style: `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`.
-- Every PR must have `./mvnw verify` green locally before requesting review.
+## Code
 
-## Format Module Conventions
+- `pacq-core` holds no message format: it never depends on a format module.
+- Only `pacq-trace-jackson` depends on Jackson.
+- A format module is `pacq-<format>` with a `module-info.java` and a package of the same name, for example `dev.pacq.iso8583`. Nothing is found through `META-INF/services`.
+- Every `.java` file starts with the license header, see [header.txt](header.txt).
 
-When adding or extending a format module:
+## Tests
 
-1. Each format module lives under `pacq-<format>/` with its own `pom.xml` inheriting from `pacq-parent`.
-2. Every module ships a `module-info.java` (JPMS) and a root `package-info.java`.
-3. JPMS module name follows `dev.pacq.<module>` pattern (e.g., `dev.pacq.iso8583`).
-4. Package name matches the JPMS module name (e.g., `dev.pacq.iso8583`).
-5. `pacq-core` has zero payment-domain dependencies — never add format-module deps to core.
-6. Only `pacq-trace-jackson` may depend on Jackson.
-7. No `META-INF/services` SPI auto-discovery anywhere.
-8. All `.java` files must carry the Apache 2.0 license header (enforced by `license-maven-plugin`).
-
-## Test Conventions
-
-- Use AssertJ (`assertThat(...)`) — not JUnit `assertEquals` / `assertTrue`.
-- Test method naming: `test_<action>_<when>_<expected>`.
-- Mirror source layout: `src/test/java/dev/pacq/<module>/`.
-- Conformance fixtures (byte arrays) go under `src/test/resources/conformance/` as `.bin` files.
-
-## IDE Setup for Auto-Completion
-
-PACQ uses JPMS (`module-info.java`) and ErrorProne. Some manual IDE setup is needed for best experience:
-
-### IntelliJ IDEA
-
-1. Import as Maven project (root `pom.xml`).
-2. In **Project Structure → SDKs**, ensure JDK 17 or 21 is configured.
-3. Enable **Build → Compiler → Java Compiler → Use compiler from module target JVM (if specified)**.
-4. JPMS modules are auto-resolved once Maven import completes.
-5. ErrorProne: IntelliJ does not run ErrorProne at edit time — it runs during Maven build.
-
-### Eclipse
-
-1. Use **File → Import → Existing Maven Projects**.
-2. Ensure the JDK (not JRE) is set in **Window → Preferences → Java → Installed JREs**.
-3. Module path is configured automatically by m2e.
-
-### VS Code (java.lsp / Extension Pack for Java)
-
-1. Open the repo root folder.
-2. Ensure the Java Language Server picks up Java 17+ (`java.jdt.ls.java.home` setting).
-3. Maven extension auto-imports the multi-module reactor.
-4. JPMS support requires Java Language Server version 1.28+.
+- JUnit 5 with AssertJ (`assertThat`).
+- Test names usually say `test_<action>_<when>_<expected>`.
+- Whole messages of a format module are `.bin` files in `src/test/resources/conformance/`.
+- The Java code and the output in the README come from [the example](pacq-iso8583/src/test/java/dev/pacq/example). Change both together, a test compares them.
 
 ## License
 
-All contributions are licensed under the Apache License 2.0. By submitting a pull request, you agree to license your contribution under these terms.
+By submitting a pull request you agree to license your contribution under the [Apache License 2.0](LICENSE).

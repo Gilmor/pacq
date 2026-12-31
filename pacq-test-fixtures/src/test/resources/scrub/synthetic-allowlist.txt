@@ -13,6 +13,8 @@
 0206000000007350  # EMV tag 9F02 (low byte 02), length 06, amount 000000007350, pacq-tlv-emv purchase.bin and purchase-selected-tags.bin, not card data
 0206000000014990  # EMV tag 9F02 (low byte 02), length 06, amount 000000014990, pacq-tlv-emv nineteen-tags.bin, not card data
 0206000000250099  # EMV tag 9F02 (low byte 02), length 06, amount 000000250099, pacq-tlv-emv refund.bin, not card data
-3020000000800000  # README quickstart primary bitmap hex (fields 3, 4, 11, 41), not card data
+5000000000000200  # README example, bitmap of fields 2, 4 and 55, not card data
+4111110000001111  # README example, the public Visa test number as SensitivityMasks.pan() shows it
+30122010000000000  # README example, invented expiry, service code and discretionary data behind the public Visa test number in tag 57
 5058343241423939  # ASCII "PX42AB99" header text (hex 50 58 34 32 41 42 39 39), pacq-core reference golden.bin, not card data
 5058345841423939  # ASCII "PX4XAB99" header text (hex 50 58 34 58 41 42 39 39), pacq-core reference malformed.bin, not card data

@@ -1,48 +1,37 @@
 # Security Policy
 
-## PCI DSS Non-Claim
+## Reporting a vulnerability
 
-**PACQ makes no PCI DSS compliance claim.**
+Please do not open a public issue. Write to **info@pacq.dev** with `[SECURITY]` in the subject:
 
-PACQ is a binary-protocol serialization/deserialization library. It provides tools for parsing and building payment-protocol messages (ISO 8583, EMV TLV), but it does not implement, certify, or guarantee compliance with any version of the Payment Card Industry Data Security Standard (PCI DSS). Adopters integrating PACQ into payment systems must engage their own Qualified Security Assessor (QSA) or internal assessor to determine applicability, perform gap analysis, and satisfy all applicable PCI DSS requirements independently.
+- what the vulnerability is and what it allows,
+- the steps or a small program that shows it,
+- a fix, if you have one in mind.
 
-## Supported Versions
+Never send real card data. Invented values or public test card numbers are enough.
 
-PACQ is pre-1.0 (0.x.y — breaking changes allowed per SemVer). Security fixes are applied to the latest release only.
+You get an answer within 10 business days. The details are published once a fixed version is out, at the latest 90 days after your report; please keep them private until then. The release notes name you, unless you ask otherwise.
 
-| Version  | Supported |
-|----------|-----------|
-| 0.x.y    | Yes (latest patch) |
+## Supported versions
 
-## Reporting a Vulnerability
+Fixes go into the latest release only.
 
-**Please do NOT open a public GitHub issue for security vulnerabilities.**
+## What PACQ does with card data
 
-To report a security vulnerability, contact the maintainer privately:
+PACQ masks card data in the parse trace, that is in the printed tree and in the JSON. It is a help against card data in logs, not a guarantee:
 
-- **Email:** info@pacq.dev
-- **Subject line:** `[SECURITY] <brief description>`
-- **PGP:** Not yet available; plaintext email is acceptable for initial contact.
+- What a field is comes from its number or tag. In a message with a wrong bitmap or length, card data can be read as another field and shown in clear.
+- Masking covers values. Field numbers, EMV tags, offsets and lengths are always shown, and so are the message type and the bitmap. In content that is not valid EMV data, bytes of a card number can be read as a tag and shown, also in a masked or hidden field.
+- A field of a `FieldTable` is masked unless its declaration says otherwise. What you declare with `FieldSensitivity.none()` is shown. With `BitmapWalker` or `PacqSpec` it is the opposite: a field is shown unless you censor it.
+- Of the EMV tags, 56, 57 and 9F6B are hidden, and 5A and 9F26 masked. In a field declared with `none()` every other tag is shown unless you set its sensitivity, for example the cardholder name 5F20, the expiry date 5F24, the track data 9F1F and 9F20, and PIN data 99.
+- A `custom` mask on a field with EMV data replaces the masking of 5A and 9F26 and can show a part of the card number. Use `none()`, `masked()` or `hidden()` there.
+- `UnknownBytes.SHOWN` shows unread bytes in clear, also in a hidden field. It is for test environments only.
+- Values in a `Message` and the bytes of a written message are not masked or encrypted, and PACQ does not erase them from memory.
 
-Please include:
-1. Description of the vulnerability and its potential impact.
-2. Steps to reproduce (minimal reproducer preferred).
-3. Any suggested mitigations or patches.
+An error for a field of a `FieldTable` names the field and does not contain its value. It can contain the length that was read, or one byte that is not allowed. For values inside a nested field this is up to the nested format.
 
-## Response SLA
+PACQ does not throw on a wrong or hostile message, and nesting is limited to 100 levels. It does not recognize every wrong message: bytes after the last field are shown as `UNKNOWN` and the parse succeeds, and a wrong bitmap or length can give wrong values without an error. The time to read nested EMV data grows with its size times its depth, so limit the size of a message you do not trust.
 
-- **Acknowledgement:** Within 5 business days of receipt.
-- **Initial assessment:** Within 10 business days.
-- **Patch timeline:** Coordinated with the reporter based on severity; critical issues targeted within 30 days.
+## No PCI DSS claim
 
-## Coordinated Disclosure
-
-PACQ follows a coordinated disclosure model:
-
-1. Report received → acknowledgement within 5 business days.
-2. Maintainer investigates and develops a fix.
-3. Reporter is notified before public disclosure.
-4. Public disclosure occurs after a patch release is available, or after a maximum 90-day embargo from the initial report date (whichever comes first).
-5. Credit is given to the reporter in the release notes unless anonymity is requested.
-
-We ask reporters to honor the embargo period to allow users time to upgrade before details are public.
+**PACQ makes no PCI DSS compliance claim.** It reads and writes messages; it is not certified and does not make a system that uses it compliant. Whether and how the requirements apply to your system is for you and your assessor to decide.
