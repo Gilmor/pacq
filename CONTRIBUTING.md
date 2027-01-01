@@ -14,7 +14,7 @@ You need a JDK 17 or newer. The wrapper downloads Maven:
 ./mvnw verify
 ```
 
-It compiles with ErrorProne, runs the tests, and checks the code coverage (80 % of instructions), SpotBugs, the Javadoc and the license headers.
+It compiles with ErrorProne, runs the tests, and checks the code coverage (80 % of instructions), SpotBugs, the Javadoc and the license headers. It also compares the public API with the last release on Maven Central and fails on a change that breaks its callers, such as a renamed public method.
 
 For one module add `-am`, because `pacq-test-fixtures` is never installed:
 
