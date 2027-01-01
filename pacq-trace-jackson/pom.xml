@@ -23,7 +23,7 @@
     <parent>
         <groupId>dev.pacq</groupId>
         <artifactId>pacq-parent</artifactId>
-        <version>0.1.0</version>
+        <version>0.1.1-SNAPSHOT</version>
     </parent>
 
     <artifactId>pacq-trace-jackson</artifactId>
@@ -31,6 +31,15 @@
 
     <name>pacq-trace-jackson</name>
     <description>PACQ trace Jackson module — JSON trace serializer using Jackson</description>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>com.github.siom79.japicmp</groupId>
+                <artifactId>japicmp-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
 
     <dependencies>
         <dependency>

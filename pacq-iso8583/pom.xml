@@ -23,7 +23,7 @@
     <parent>
         <groupId>dev.pacq</groupId>
         <artifactId>pacq-parent</artifactId>
-        <version>0.1.0</version>
+        <version>0.1.1-SNAPSHOT</version>
     </parent>
 
     <artifactId>pacq-iso8583</artifactId>
@@ -31,6 +31,15 @@
 
     <name>pacq-iso8583</name>
     <description>PACQ ISO 8583 format module — bitmap engine and field encodings</description>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>com.github.siom79.japicmp</groupId>
+                <artifactId>japicmp-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
 
     <dependencies>
         <dependency>

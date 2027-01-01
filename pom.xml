@@ -22,7 +22,7 @@
 
     <groupId>dev.pacq</groupId>
     <artifactId>pacq-parent</artifactId>
-    <version>0.1.0</version>
+    <version>0.1.1-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <name>pacq-parent</name>
@@ -96,6 +96,14 @@
         <!-- Used by the release profile, repeated in pacq-bom -->
         <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
         <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
+        <japicmp-maven-plugin.version>1.0.0</japicmp-maven-plugin.version>
+
+        <!--
+            API compatibility: the release on Maven Central that the published modules are compared with.
+            It must differ from the project version: with the same version Maven compares the build with
+            itself and the check passes on any change.
+        -->
+        <japicmp.baseline>0.1.0</japicmp.baseline>
     </properties>
 
     <dependencyManagement>
@@ -361,6 +369,44 @@
                     <groupId>com.mycila</groupId>
                     <artifactId>license-maven-plugin</artifactId>
                     <version>${license-maven-plugin.version}</version>
+                </plugin>
+
+                <!--
+                    Fails the build on a change of the public API that breaks callers of the baseline release.
+                    Only the published modules declare it: pacq-test-fixtures has no release to compare with.
+                -->
+                <plugin>
+                    <groupId>com.github.siom79.japicmp</groupId>
+                    <artifactId>japicmp-maven-plugin</artifactId>
+                    <version>${japicmp-maven-plugin.version}</version>
+                    <configuration>
+                        <oldVersion>
+                            <dependency>
+                                <groupId>${project.groupId}</groupId>
+                                <artifactId>${project.artifactId}</artifactId>
+                                <version>${japicmp.baseline}</version>
+                                <type>jar</type>
+                            </dependency>
+                        </oldVersion>
+                        <parameter>
+                            <!-- Not exported by module-info.java, so not part of the API -->
+                            <excludes>
+                                <exclude>dev.pacq.*.internal</exclude>
+                            </excludes>
+                            <onlyModified>true</onlyModified>
+                            <breakBuildOnBinaryIncompatibleModifications>true</breakBuildOnBinaryIncompatibleModifications>
+                            <breakBuildOnSourceIncompatibleModifications>true</breakBuildOnSourceIncompatibleModifications>
+                        </parameter>
+                    </configuration>
+                    <executions>
+                        <execution>
+                            <id>api-compatibility</id>
+                            <phase>verify</phase>
+                            <goals>
+                                <goal>cmp</goal>
+                            </goals>
+                        </execution>
+                    </executions>
                 </plugin>
 
                 <!-- OWASP dependency-check (ci profile only — see profile section) -->
