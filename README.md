@@ -17,8 +17,6 @@ STRUCTURE @0+78
 
 `@12+18` means 18 bytes from offset 12, the length prefix included.
 
-> **Not released yet.** There is no artifact on Maven Central, so the coordinates below do not work yet.
-
 ## Install
 
 Java 17 or newer.
