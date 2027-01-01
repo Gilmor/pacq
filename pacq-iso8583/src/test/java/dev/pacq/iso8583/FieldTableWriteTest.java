@@ -24,6 +24,8 @@ import dev.pacq.core.ParseResult;
 import dev.pacq.core.outcome.ParseError;
 import dev.pacq.core.outcome.SerializationError;
 import dev.pacq.core.sensitivity.FieldSensitivity;
+import dev.pacq.core.trace.AsciiArtExporter;
+import dev.pacq.core.trace.Trace;
 import dev.pacq.tlv.emv.EmvBerTlvSpec;
 import dev.pacq.tlv.emv.EmvTags;
 import org.junit.jupiter.api.Test;
@@ -32,6 +34,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.SortedMap;
 import java.util.TreeMap;
@@ -178,7 +181,7 @@ class FieldTableWriteTest {
         int prefixDigits = 1 + random.nextInt(4);
         int max = 1 + random.nextInt((int) Math.pow(10, prefixDigits) - 1);
         int length = random.nextInt(Math.min(max, 60) + 1);
-        return switch (random.nextInt(6)) {
+        return switch (random.nextInt(7)) {
             case 0 -> new Sample(TextField.fixed(length), randomText(random, length, false));
             case 1 -> new Sample(TextField.variable(prefixDigits, max), randomText(random, length, false));
             case 2 -> new Sample(TextField.fixed(length).digits(), randomText(random, length, true));
@@ -187,6 +190,11 @@ class FieldTableWriteTest {
                 byte[] bytes = new byte[length];
                 random.nextBytes(bytes);
                 yield new Sample(BinaryField.fixed(length), bytes);
+            }
+            case 5 -> {
+                byte[] bytes = new byte[length];
+                random.nextBytes(bytes);
+                yield new Sample(BinaryField.variable(prefixDigits, max), bytes);
             }
             default -> new Sample(NestedField.<EmvBerTlvSpec>variable(3, 255, EmvBerTlvSpec::childSpec,
                     EmvBerTlvSpec::childSpec), randomEmv(random));
@@ -278,6 +286,78 @@ class FieldTableWriteTest {
         assertThat(tooLong.message()).contains("field 43 (Name)").doesNotContain("ABC");
         assertThat(cut.byteOffset()).isEqualTo(12);
         assertThat(cut.message()).contains("field 3 (Code)").doesNotContain("77");
+    }
+
+    // --- raw bytes of a variable length ------------------------------------------------------
+
+    /** Field 64 as raw bytes behind a length of 2 digits, at most 3 bytes, and field 65 behind it. */
+    private static FieldTable<Toy> variableRaw(FieldSensitivity sensitivity) {
+        return FieldTable.<Toy>builder(MARKER)
+                .field(RAW, "Raw", BinaryField.variable(2, 3)).censor(sensitivity)
+                .field(FIRST_SECONDARY, "First secondary", TextField.fixed(1))
+                .build();
+    }
+
+    @Test
+    void test_variableBytes_upToTheLimit_areWrittenAndReadAgain() {
+        FieldTable<Toy> table = variableRaw(FieldSensitivity.none());
+        for (String value : List.of("", "FF", "0080FF")) {
+            byte[] raw = HEX.parseHex(value);
+
+            byte[] wire = table.serialize(table.message("0200").withField(RAW, raw)
+                    .withField(FIRST_SECONDARY, "Z").build()).get();
+
+            assertThat(wire).isEqualTo(HEX.parseHex("30323030" + "8000000000000001" + "8000000000000000"
+                    + "303" + raw.length + value + "5A"));
+            Message<Toy> read = table.parse(PacqBuf.wrap(wire)).message().get();
+            assertThat(read.get(RAW).get()).isEqualTo(raw);
+            assertThat(read.get(FIRST_SECONDARY).get()).isEqualTo("Z");
+        }
+    }
+
+    @Test
+    void test_variableBytes_tooLongWritten_isRefusedAndNamesTheField() {
+        FieldTable<Toy> table = variableRaw(FieldSensitivity.none());
+
+        assertThat(refused(table, table.message("0200").withField(RAW, new byte[4]).build()))
+                .contains("field 64 (Raw)").contains("byte-length 4 exceeds max 3");
+    }
+
+    @Test
+    void test_variableBytes_wrongReceived_failAtTheirOffsetAndNameTheField() {
+        FieldTable<Toy> table = variableRaw(FieldSensitivity.none());
+        // Too long, cut, a letter in the length, half a length.
+        SortedMap<String, Integer> offsets = new TreeMap<>(
+                Map.of("04ABCD", 12, "03AB", 14, "0XAB", 13, "0", 12));
+        offsets.forEach((field, offset) -> {
+            ParseError error = table.parse(PacqBuf.wrap(received("0000000000000001", field))).error().get();
+
+            assertThat(error.byteOffset()).as(field).isEqualTo(offset);
+            assertThat(error.message()).as(field).contains("field 64 (Raw)").doesNotContain("AB")
+                    .doesNotContain("4142").doesNotContain("0x41");
+        });
+    }
+
+    @Test
+    void test_variableBytes_undeclaredOrHidden_areNotPrinted() {
+        FieldTable<Toy> undeclared = FieldTable.<Toy>builder(MARKER)
+                .field(RAW, "Raw", BinaryField.variable(2, 3)).build();
+        for (FieldTable<Toy> table : List.of(undeclared, variableRaw(FieldSensitivity.hidden()))) {
+            PacqBuf source = PacqBuf.wrap(received("0000000000000001", "03ABC"));
+
+            String tree = new AsciiArtExporter().render(Trace.of(table.parse(source), source));
+
+            assertThat(tree).contains("#64 \"Raw\" @12+5").doesNotContain("414243").doesNotContain("ABC");
+        }
+    }
+
+    @Test
+    void test_variableBytes_argumentOutOfRange_throws() {
+        assertThat(BinaryField.variable(9, 999_999_999)).isNotNull();
+        for (int[] wrong : new int[][] {{0, 5}, {-1, 5}, {10, 5}, {2, 100}, {2, -1}}) {
+            assertThatThrownBy(() -> BinaryField.variable(wrong[0], wrong[1]))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
     }
 
     // --- digits ------------------------------------------------------------------------------

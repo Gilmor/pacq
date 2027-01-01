@@ -32,13 +32,19 @@ import java.nio.charset.Charset;
  */
 public final class BinaryField extends FieldForm<byte[]> {
 
+    /** Digits of the length prefix, 0 for a fixed length. */
+    private final int prefixDigits;
+
+    /** The fixed or the largest length in bytes, without the prefix. */
     private final int length;
+
     private final Layer<PacqBuf, byte[]> layer;
 
-    private BinaryField(int length) {
+    private BinaryField(int prefixDigits, int length, Layer<PacqBuf, byte[]> layer) {
         super(byte[].class);
+        this.prefixDigits = prefixDigits;
         this.length = length;
-        this.layer = Layers.fixedBytes(length);
+        this.layer = layer;
     }
 
     /**
@@ -49,14 +55,28 @@ public final class BinaryField extends FieldForm<byte[]> {
      * @throws IllegalArgumentException if {@code length} is negative.
      */
     public static BinaryField fixed(int length) {
-        return new BinaryField(length);
+        return new BinaryField(0, length, Layers.fixedBytes(length));
+    }
+
+    /**
+     * Returns a field of raw bytes behind their length in ASCII decimal digits.
+     *
+     * @param prefixDigits the number of prefix digits; must be in {@code [1, 9]}.
+     * @param maxLength    the largest length in bytes; must not be negative or exceed what the prefix can
+     *                     encode.
+     * @return the form.
+     * @throws IllegalArgumentException if an argument is out of its range.
+     */
+    public static BinaryField variable(int prefixDigits, int maxLength) {
+        return new BinaryField(prefixDigits, maxLength,
+                new LlvarBinaryCodec.VarLenBinaryLayer(prefixDigits, maxLength));
     }
 
     @Override
     <S> int declare(PacqSpec.Builder<S> spec, FieldTable.Row<byte[]> row, PacqBuf message, int offset,
                     Option<Charset> tableCharset) {
         declareLayer(spec, row, layer);
-        return BitmapWalker.offsetBehind(message, offset, 0, length);
+        return BitmapWalker.offsetBehind(message, offset, prefixDigits, length);
     }
 
     @Override

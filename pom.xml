@@ -99,8 +99,8 @@
         <dependencies>
             <!--
                 Versions are managed here in the parent POM for all child modules.
-                pacq-bom repeats these versions for projects that use the library.
-                Do NOT import pacq-bom here — that would create a cycle (parent -> bom -> parent).
+                pacq-bom has no parent and manages only the published PACQ modules, so these versions
+                do not reach the projects that import it. Its own version is raised by hand.
             -->
 
             <!-- Vavr 1.0.1: aligned with Outcome 1.0.0; assertj-vavr 0.4.3 works with it -->

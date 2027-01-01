@@ -20,90 +20,50 @@
              https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <parent>
-        <groupId>dev.pacq</groupId>
-        <artifactId>pacq-parent</artifactId>
-        <version>0.1.0</version>
-    </parent>
-
+    <!--
+        No parent on purpose: a project that imports this BOM would also get the dependencyManagement
+        of pacq-parent, with the versions of Jackson and of the test libraries.
+    -->
+    <groupId>dev.pacq</groupId>
     <artifactId>pacq-bom</artifactId>
+    <version>0.1.0</version>
     <packaging>pom</packaging>
 
     <name>pacq-bom</name>
-    <description>PACQ Bill of Materials — pinned dependency versions for all pacq modules</description>
+    <description>PACQ Bill of Materials: the versions of the published PACQ modules</description>
+    <url>https://github.com/Gilmor/pacq</url>
+
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <developers>
+        <developer>
+            <id>gilmor</id>
+            <name>Tomas Jacko</name>
+            <email>tomas@gil.cz</email>
+        </developer>
+    </developers>
+
+    <scm>
+        <connection>scm:git:https://github.com/Gilmor/pacq.git</connection>
+        <developerConnection>scm:git:git@github.com:Gilmor/pacq.git</developerConnection>
+        <url>https://github.com/Gilmor/pacq</url>
+        <tag>HEAD</tag>
+    </scm>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- Fixed timestamp for reproducible builds, the same as in pacq-parent -->
+        <project.build.outputTimestamp>2026-07-06T00:00:00Z</project.build.outputTimestamp>
+    </properties>
 
     <dependencyManagement>
         <dependencies>
-            <!-- Vavr 1.0.1: aligned with Outcome 1.0.0; assertj-vavr 0.4.3 works with it -->
-            <dependency>
-                <groupId>io.vavr</groupId>
-                <artifactId>vavr</artifactId>
-                <version>1.0.1</version>
-            </dependency>
-
-            <!--
-                Outcome: Cause/Outcome types for the error model.
-                Maven Central coordinate: cz.gil:outcome-core:1.0.0
-                JPMS module name: cz.gil.outcome
-            -->
-            <dependency>
-                <groupId>cz.gil</groupId>
-                <artifactId>outcome-core</artifactId>
-                <version>1.0.0</version>
-            </dependency>
-
-            <!-- SLF4J API only, no binding bundled -->
-            <dependency>
-                <groupId>org.slf4j</groupId>
-                <artifactId>slf4j-api</artifactId>
-                <version>2.0.18</version>
-            </dependency>
-
-            <!-- JSpecify: nullness annotations on public API -->
-            <dependency>
-                <groupId>org.jspecify</groupId>
-                <artifactId>jspecify</artifactId>
-                <version>1.0.0</version>
-            </dependency>
-
-            <!-- JUnit 5 BOM import: children use org.junit.jupiter:junit-jupiter without version -->
-            <dependency>
-                <groupId>org.junit</groupId>
-                <artifactId>junit-bom</artifactId>
-                <version>5.14.4</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-
-            <!-- AssertJ core -->
-            <dependency>
-                <groupId>org.assertj</groupId>
-                <artifactId>assertj-core</artifactId>
-                <version>3.27.7</version>
-            </dependency>
-
-            <!-- AssertJ Vavr: built against Vavr 0.10.4, works with Vavr 1.0.1 -->
-            <dependency>
-                <groupId>org.assertj</groupId>
-                <artifactId>assertj-vavr</artifactId>
-                <version>0.4.3</version>
-            </dependency>
-
-            <!-- ArchUnit JUnit 5: architecture tests -->
-            <dependency>
-                <groupId>com.tngtech.archunit</groupId>
-                <artifactId>archunit-junit5</artifactId>
-                <version>1.4.2</version>
-            </dependency>
-
-            <!-- Jackson databind (used only in pacq-trace-jackson) -->
-            <dependency>
-                <groupId>com.fasterxml.jackson.core</groupId>
-                <artifactId>jackson-databind</artifactId>
-                <version>2.19.1</version>
-            </dependency>
-
-            <!-- The published PACQ modules; version aligned via ${project.version} -->
             <dependency>
                 <groupId>dev.pacq</groupId>
                 <artifactId>pacq-core</artifactId>

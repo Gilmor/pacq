@@ -90,8 +90,9 @@ public final class LlvarBinaryCodec {
         private final int maxLength;
 
         VarLenBinaryLayer(int prefixDigits, int maxLength) {
-            if (prefixDigits < 1) {
-                throw new IllegalArgumentException("prefixDigits must be >= 1, got: " + prefixDigits);
+            // A prefix of ten digits can hold a number that does not fit an int.
+            if (prefixDigits < 1 || prefixDigits > 9) {
+                throw new IllegalArgumentException("prefixDigits must be in [1, 9], got: " + prefixDigits);
             }
             if (maxLength < 0) {
                 throw new IllegalArgumentException("maxLength must be >= 0, got: " + maxLength);
