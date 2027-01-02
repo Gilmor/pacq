@@ -169,7 +169,8 @@ Masking goes by field number and tag, and covers values only. **In a message wit
 |---|---|
 | `pacq-core` | buffer, typed messages, specs, errors and the parse trace |
 | `pacq-iso8583` | ISO 8583: bitmap, field forms, tables of fields |
-| `pacq-tlv-emv` | EMV tags in BER-TLV |
+| `pacq-ber-tlv` | BER-TLV with a table of your own tags, in binary or in hex text |
+| `pacq-tlv-emv` | EMV tags in BER-TLV, in binary or in hex text |
 | `pacq-trace-jackson` | the parse trace as JSON |
 | `pacq-bom` | the versions of the modules above, for `dependencyManagement` |
 | `pacq-test-fixtures` | test helpers of this repository, not published |

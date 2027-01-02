@@ -47,6 +47,10 @@
             <artifactId>pacq-core</artifactId>
         </dependency>
         <dependency>
+            <groupId>dev.pacq</groupId>
+            <artifactId>pacq-ber-tlv</artifactId>
+        </dependency>
+        <dependency>
             <groupId>io.vavr</groupId>
             <artifactId>vavr</artifactId>
         </dependency>

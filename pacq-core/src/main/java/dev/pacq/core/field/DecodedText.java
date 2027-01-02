@@ -18,7 +18,7 @@ package dev.pacq.core.field;
 import java.util.Objects;
 
 /**
- * The decoded value of a text field, kept on its node so that {@link dev.pacq.core.trace.Trace} can
+ * The decoded value of a field as text, kept on its node so that {@link dev.pacq.core.trace.Trace} can
  * show it without decoding again.
  *
  * <p>The text is not masked. Nodes and parse results are records that print their components, so

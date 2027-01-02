@@ -162,10 +162,11 @@ public sealed interface FieldNode
     List<Prefix> prefixes();
 
     /**
-     * Returns the decoded value when it is text, unmasked.
+     * Returns the decoded value as text, unmasked: what
+     * {@link dev.pacq.core.layer.Layer#displayText(Object)} of the layer of the field returned.
      *
-     * @return the text holder; {@code Option.none()} for a value of another type and for a node
-     *         that carries no value.
+     * @return the text holder; {@code Option.none()} for a value without a text, by default every
+     *         one that is not a {@code String}, and for a node that carries no value.
      * @apiNote returns a raw value bypassing sensitivity masking — do NOT use in log or display
      *          output.
      */

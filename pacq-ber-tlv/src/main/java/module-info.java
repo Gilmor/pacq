@@ -14,8 +14,16 @@
  * limitations under the License.
  */
 /**
- * Internal implementation details of the EMV BER-TLV format module — NOT exported by
- * {@code module-info.java}. Holds the recursive tag/length pre-scan and per-message
- * {@code PacqSpec} assembly that backs the public {@code EmvBerTlvSpec} entry points.
+ * BER-TLV with the tags of your own format.
  */
-package dev.pacq.tlv.emv.internal;
+@SuppressWarnings("module") // The EMV module is built after this one.
+module dev.pacq.ber.tlv {
+    exports dev.pacq.ber.tlv;
+    // The EMV module reads and writes with the same code.
+    exports dev.pacq.ber.tlv.internal to dev.pacq.tlv.emv;
+
+    requires dev.pacq.core;
+    requires io.vavr;
+    requires cz.gil.outcome;
+    requires static org.jspecify;
+}

@@ -314,7 +314,7 @@ public final class PacqSpec<S> {
                 ? prefixed.prefixes(buf.slice(startOffset, endOffset - startOffset))
                 : descriptor.prefixes().map(DeclaredPrefix::part);
         nodes.add(valueNode(descriptor, startOffset, endOffset - startOffset, prefixesAt(startOffset, parts),
-                value instanceof String text ? Option.some(DecodedText.of(text)) : Option.none()));
+                layer.displayText(value).map(DecodedText::of)));
         fieldValues.put(descriptor.fieldId(), Lazy.of(() -> value));
         return Option.none();
     }

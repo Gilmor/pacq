@@ -15,6 +15,7 @@
  */
 package dev.pacq.tlv.emv;
 
+import dev.pacq.ber.tlv.internal.BerTlvCodec;
 import dev.pacq.core.FieldKey;
 import dev.pacq.core.Message;
 import io.vavr.collection.HashMap;
@@ -90,6 +91,6 @@ public final class EmvTemplates {
      * @return {@code true} iff the tag is constructed.
      */
     public static boolean isConstructedTag(int firstTagByte) {
-        return (firstTagByte & 0x20) != 0;
+        return BerTlvCodec.isConstructed(firstTagByte);
     }
 }

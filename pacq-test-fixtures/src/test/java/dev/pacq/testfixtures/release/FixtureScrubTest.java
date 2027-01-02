@@ -37,7 +37,8 @@ class FixtureScrubTest {
     private static final String ALLOWLIST = "pacq-test-fixtures/src/test/resources/scrub/synthetic-allowlist.txt";
     private static final String DENYLIST_ENV = "PACQ_SCRUB_DENYLIST";
     private static final int TRACKED_BIN_FIXTURES = 21;
-    private static final List<String> PRODUCTION_MODULES = List.of("pacq-core", "pacq-iso8583", "pacq-tlv-emv");
+    private static final List<String> PRODUCTION_MODULES =
+            List.of("pacq-core", "pacq-iso8583", "pacq-ber-tlv", "pacq-tlv-emv");
 
     private record ScanResult(List<Finding> findings, Set<String> unusedAllowlist, int filesRead, int binFiles,
             List<String> readFiles) {
