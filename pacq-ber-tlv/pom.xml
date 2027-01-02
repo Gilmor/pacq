@@ -23,7 +23,7 @@
     <parent>
         <groupId>dev.pacq</groupId>
         <artifactId>pacq-parent</artifactId>
-        <version>0.2.0</version>
+        <version>0.2.1-SNAPSHOT</version>
     </parent>
 
     <artifactId>pacq-ber-tlv</artifactId>
@@ -32,10 +32,14 @@
     <name>pacq-ber-tlv</name>
     <description>PACQ BER-TLV format module — tables of your own tags, in binary or in hex text</description>
 
-    <!--
-        The japicmp plugin is not declared yet: this module has no release to compare with. Declare it here, as
-        pacq-tlv-emv does, after the first release of this module, when japicmp.baseline names that release.
-    -->
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>com.github.siom79.japicmp</groupId>
+                <artifactId>japicmp-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
 
     <dependencies>
         <dependency>
