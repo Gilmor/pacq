@@ -58,6 +58,7 @@
         <module>pacq-iso8583</module>
         <module>pacq-ber-tlv</module>
         <module>pacq-tlv-emv</module>
+        <module>pacq-gicc</module>
         <module>pacq-trace-jackson</module>
         <module>pacq-test-fixtures</module>
     </modules>
@@ -203,6 +204,11 @@
             <dependency>
                 <groupId>dev.pacq</groupId>
                 <artifactId>pacq-tlv-emv</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>dev.pacq</groupId>
+                <artifactId>pacq-gicc</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

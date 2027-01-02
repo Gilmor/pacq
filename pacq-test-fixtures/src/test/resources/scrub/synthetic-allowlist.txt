@@ -6,7 +6,7 @@
 5555555555554444  # public Mastercard test number, pacq-iso8583 fixtures
 378282246310005  # public American Express test number, pacq-iso8583 fixtures
 30569309025904  # public Diners Club test number, pacq-iso8583 fixtures
-9081726354453627189  # multiples of nine from 90 down to 18 and a check digit as a card number of 19 digits, pacq-iso8583 fixtures
+9081726354453627189  # multiples of nine from 90 down to 18 and a check digit as a card number of 19 digits, pacq-iso8583 and pacq-gicc fixtures
 0000000041010  # digits of the public Mastercard AID A0000000041010, pacq-tlv-emv purchase.bin, purchase.expected.properties and purchase-selected-tags.bin, not card data
 5041435130303432  # ASCII "PACQ0042", tag 9F1E in pacq-tlv-emv nineteen-tags.bin and nineteen-tags.expected.properties, field 41 in pacq-iso8583 terminal-id-and-pin-block.bin, not card data
 5041435130303137  # ASCII "PACQ0017", tag 9F1E in pacq-tlv-emv text-values.bin, field 41 in pacq-iso8583 terminal-id.bin, not card data
@@ -15,6 +15,12 @@
 0206000000250099  # EMV tag 9F02 (low byte 02), length 06, amount 000000250099, pacq-tlv-emv refund.bin, not card data
 5000000000000200  # README example, bitmap of fields 2, 4 and 55, not card data
 4111110000001111  # README example, the public Visa test number as SensitivityMasks.pan() shows it
-30122010000000000  # README example, invented expiry, service code and discretionary data behind the public Visa test number in tag 57
+30122010000000000  # README example, invented expiry, service code and discretionary data behind the public Visa test number in tag 57, also in field 35 of pacq-gicc authorization-request.bin
+1122334455667788  # invented cryptogram, subfield 01 of field 55 in pacq-gicc authorization-request.bin and authorization-request.expected.properties, not card data
+0000000000004500  # amount, field 86 in pacq-gicc settlement-request.bin and settlement-request.expected.properties, not card data
+0000000000123400  # amount, field 88 in pacq-gicc settlement-request.bin and settlement-request.expected.properties, not card data
+0000000000000700  # amount, field 89 in pacq-gicc settlement-request.bin and settlement-request.expected.properties, not card data
+0000000000118200  # amount, field 97 in pacq-gicc settlement-request.bin and settlement-request.expected.properties, not card data
+0102030405060708  # invented MAC, field 128 in pacq-gicc settlement-request.bin and settlement-request.expected.properties, not card data
 5058343241423939  # ASCII "PX42AB99" header text (hex 50 58 34 32 41 42 39 39), pacq-core reference golden.bin, not card data
 5058345841423939  # ASCII "PX4XAB99" header text (hex 50 58 34 58 41 42 39 39), pacq-core reference malformed.bin, not card data
