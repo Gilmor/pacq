@@ -40,7 +40,7 @@ For one module add `-am`, because `pacq-test-fixtures` is never installed:
 - JUnit 5 with AssertJ (`assertThat`).
 - Test names usually say `test_<action>_<when>_<expected>`.
 - Whole messages of a format module are `.bin` files in `src/test/resources/conformance/`.
-- The Java code and the output in the README come from [the example](pacq-iso8583/src/test/java/dev/pacq/example). Change both together, a test compares them.
+- The Java code and the output in the README come from [the example](pacq-iso8583/src/test/java/dev/pacq/example), the code of its GICC section from [another one](pacq-gicc/src/test/java/dev/pacq/example). Change both together, tests compare them.
 
 ## License
 

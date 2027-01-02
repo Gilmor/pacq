@@ -87,6 +87,11 @@
             </dependency>
             <dependency>
                 <groupId>dev.pacq</groupId>
+                <artifactId>pacq-gicc</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>dev.pacq</groupId>
                 <artifactId>pacq-trace-jackson</artifactId>
                 <version>${project.version}</version>
             </dependency>

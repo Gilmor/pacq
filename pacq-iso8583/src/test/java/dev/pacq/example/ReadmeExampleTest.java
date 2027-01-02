@@ -32,11 +32,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Keeps the README true: each of its {@code java} blocks is a part of {@link MyBank} or
- * {@link ChipDataExample}, and its {@code text} blocks are what that code returns.
+ * {@link ChipDataExample}, except those of the section on GICC, and its {@code text} blocks are what that code returns.
  */
 class ReadmeExampleTest {
 
     private static final int CUT = 5;
+    private static final int EXAMPLE_BLOCKS = 6;
+
+    /** The last {@code java} blocks; {@code GiccReadmeTest} of {@code pacq-gicc} compares them and their number. */
+    private static final int GICC_BLOCKS = 3;
 
     /** Surefire runs in the directory of the module. */
     private static final Path ROOT = Path.of("..");
@@ -70,7 +74,7 @@ class ReadmeExampleTest {
                 .toList();
 
         assertThat(fences).containsExactly("```text", "```xml", "```groovy", "```java", "```java", "```java",
-                "```java", "```java", "```text", "```java", "```text");
+                "```java", "```java", "```text", "```java", "```text", "```java", "```java", "```java");
     }
 
     @Test
@@ -78,9 +82,10 @@ class ReadmeExampleTest {
         String compiled = withoutIndentation(read(SOURCES.resolve("MyBank.java")))
                 + withoutIndentation(read(SOURCES.resolve("ChipDataExample.java")));
 
-        List<String> blocks = readmeBlocks("java");
+        List<String> all = readmeBlocks("java");
 
-        assertThat(blocks).hasSize(6);
+        assertThat(all).hasSize(EXAMPLE_BLOCKS + GICC_BLOCKS);
+        List<String> blocks = all.subList(0, EXAMPLE_BLOCKS);
         assertThat(blocks).allSatisfy(block -> assertThat(compiled).contains(withoutIndentation(block)));
         assertThat(blocks.stream().map(block -> compiled.indexOf(withoutIndentation(block))).toList())
                 .as("places of the blocks in the example").isSorted().doesNotHaveDuplicates();

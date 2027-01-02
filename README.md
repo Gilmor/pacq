@@ -143,6 +143,56 @@ The error names the field, not the value:
 serialize: field 4 (Amount): text(12): expected 12 characters, got 6
 ```
 
+## GICC
+
+`pacq-gicc` has the fields of GICC 4.3e, the German ISO 8583 dialect for card authorisation at the point of sale, so there is nothing to describe. It is not released yet. `GICC` is a `GiccSpec.standard()`; keep it, each call builds a new one.
+
+```java
+Outcome<byte[]> wire = GICC.serialize(GICC.message("0800").withField(GiccSpec.STAN, "000001").build());
+```
+
+`GiccSpec` has a key for each of its 46 fields. Field 55 (chip data), 57, 60 (additional data) and 97 are nested messages. Field 55 has the EMV data under subfield numbers, not in BER-TLV.
+
+```java
+ParseResult<GiccSpec> result = GICC.parse(PacqBuf.wrap(received));
+
+Option<String> indicator = result.message()
+        .flatMap(message -> message.get(GiccSpec.ADDITIONAL_DATA))
+        .flatMap(additional -> additional.get(AdditionalData.ECOMMERCE_INDICATOR));
+```
+
+`GiccSpec.extend()` adds what 4.3e does not have: fields, and subfields of the fields 55 and 60. What 4.3e has cannot be changed or left out.
+
+```java
+static final class Loyalty {
+    static final FieldKey<Loyalty, String> CARD_LEVEL = FieldKey.of(1);
+
+    static final GiccSubfieldTable<Loyalty> TABLE = GiccSubfieldTable.<Loyalty>builder(new Loyalty())
+            .text(CARD_LEVEL, "Card level").censor(FieldSensitivity.none())
+            .build();
+}
+
+static final class Partner {
+    static final FieldKey<GiccSpec, String> PARTNER_DATA = FieldKey.of(112);
+    static final FieldKey<ChipData, byte[]> PARTNER_TAG = FieldKey.of(60);
+    static final FieldKey<AdditionalData, String> PARTNER_FLAG = FieldKey.of(81);
+    static final FieldKey<AdditionalData, Message<Loyalty>> LOYALTY = FieldKey.of(82);
+
+    static final GiccSpec SPEC = GiccSpec.extend()
+            .field(PARTNER_DATA, "Partner data", TextField.variable(3, 999)).censor(FieldSensitivity.none())
+            .chipData(table -> table.bytes(PARTNER_TAG, "Partner tag"))
+            .additionalData(table -> table
+                    .text(PARTNER_FLAG, "Partner flag").censor(FieldSensitivity.none())
+                    .nested(LOYALTY, "Loyalty", Loyalty.TABLE).censor(FieldSensitivity.none()))
+            .build();
+}
+```
+
+- Texts are in the code page IBM1047, field 44 in ASCII. `withCharset` takes another code page; the specification does not say which EBCDIC it means.
+- Not broken down: the terminal configuration in the subfields 61 to 95 of field 55, and the fields 43, 54, 61 and 110.
+- MAC and PIN are not computed or verified, and nothing checks which fields a message must have or which values are allowed.
+- Content of field 55, 57 or 60 that cannot be read does not fail the message. Its bytes are kept under `NestedField.UNREADABLE`.
+
 ## Card data in the print
 
 - In a `FieldTable`, the message type and the bitmap print in clear, and a field without `censor` prints as stars, so a forgotten declaration hides the value. **With `BitmapWalker` or `PacqSpec` a field without `censor` prints in clear.**
@@ -150,6 +200,7 @@ serialize: field 4 (Amount): text(12): expected 12 characters, got 6
 - `SensitivityMasks.track2()` is for ASCII text only. **Over an EBCDIC code page or a `BcdField` it leaves the end of the track 2 data readable.** Use `hidden()` there.
 - EMV tags 56, 57 and 9F6B are hidden, 5A and 9F26 masked. **In a field declared with `none()`, as in the example, other tags print in clear**, for example the cardholder name 5F20, the expiry date 5F24, the track data 9F1F and 9F20, and PIN data 99. Pass the sensitivity of further tags to `EmvBerTlvSpec.parse` or `childSpec`.
 - Do not put `custom` on a field with EMV data: its mask replaces the stars of 5A and 9F26 and can show a part of the card number. Use `none()`, `masked()` or `hidden()`.
+- In `pacq-gicc`, of the card number only the first 6 and the last 4 digits are shown, of one up to 10 digits only the last 4. Track 2, the PIN block and the CVV2 are hidden. Masked are the expiry date, field 110, the application cryptogram, the issuer scripts, data on the cardholder and every subfield that is not declared, among others. The payment account reference (PAR) prints in clear. What each class masks is in its Javadoc.
 - Bytes that were not read print as stars, unless you ask for `UnknownBytes.SHOWN`.
 
 Masking goes by field number and tag, and covers values only. **In a message with a wrong bitmap or length, card data can be read as another field, or as an EMV tag, and print in clear.** Treat the print of a message you do not trust as card data. Values you take from a `Message` are never masked.
@@ -172,6 +223,7 @@ Masking goes by field number and tag, and covers values only. **In a message wit
 | `pacq-iso8583` | ISO 8583: bitmap, field forms (text, packed BCD, raw bytes, nested formats), tables of fields |
 | `pacq-ber-tlv` | BER-TLV with a table of your own tags, in binary or in hex text |
 | `pacq-tlv-emv` | EMV tags in BER-TLV, in binary or in hex text |
+| `pacq-gicc` | the fields and subfields of GICC 4.3e |
 | `pacq-trace-jackson` | the parse trace as JSON |
 | `pacq-bom` | the versions of the modules above, for `dependencyManagement` |
 | `pacq-test-fixtures` | test helpers of this repository, not published |

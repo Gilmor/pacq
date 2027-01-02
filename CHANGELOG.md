@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `pacq-gicc`: a new module that reads and writes messages of GICC 4.3e, the German ISO 8583 dialect for card authorisation at the point of sale. `GiccSpec` has its 46 fields, `ChipData` and `AdditionalData` the subfields of the fields 55 and 60. `GiccSpec.extend()` adds fields and subfields that 4.3e does not have. The terminal configuration in field 55 and the fields 43, 54, 61 and 110 are not broken down, and MAC and PIN are not computed.
 - `pacq-iso8583`: `BcdField` declares a field of digits in packed BCD, with a fixed or variable number of digits, or as track 2 data.
 - `pacq-iso8583`: `FieldTable.Builder.messageType` sets a message type in packed BCD, and `lengthPrefixes` sets lengths in EBCDIC digits. Without them a table reads and writes ASCII as before.
 - `pacq-core`: `Layers.text` supports the EBCDIC code pages IBM037, IBM273, IBM500 and IBM1047, and so do `TextField`, `FieldTable` and `BerTlvTable`.
