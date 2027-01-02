@@ -146,7 +146,8 @@ serialize: field 4 (Amount): text(12): expected 12 characters, got 6
 ## Card data in the print
 
 - In a `FieldTable`, the message type and the bitmap print in clear, and a field without `censor` prints as stars, so a forgotten declaration hides the value. **With `BitmapWalker` or `PacqSpec` a field without `censor` prints in clear.**
-- `SensitivityMasks.pan()` keeps the first 6 and the last 4 digits and prints zeros between them; of a value up to 10 digits it keeps only the last 4. It is for a card number as text: on raw bytes with two digits in a byte it shows up to 8 of the last digits.
+- `SensitivityMasks.pan()` keeps the first 6 and the last 4 digits and prints zeros between them; of a value up to 10 digits it keeps only the last 4. It is for a card number as text: on a value with two digits in a byte, such as a `BcdField`, it shows up to 8 of the last digits. Use `masked()` or `hidden()` there.
+- `SensitivityMasks.track2()` is for ASCII text only. **Over an EBCDIC code page or a `BcdField` it leaves the end of the track 2 data readable.** Use `hidden()` there.
 - EMV tags 56, 57 and 9F6B are hidden, 5A and 9F26 masked. **In a field declared with `none()`, as in the example, other tags print in clear**, for example the cardholder name 5F20, the expiry date 5F24, the track data 9F1F and 9F20, and PIN data 99. Pass the sensitivity of further tags to `EmvBerTlvSpec.parse` or `childSpec`.
 - Do not put `custom` on a field with EMV data: its mask replaces the stars of 5A and 9F26 and can show a part of the card number. Use `none()`, `masked()` or `hidden()`.
 - Bytes that were not read print as stars, unless you ask for `UnknownBytes.SHOWN`.
@@ -155,11 +156,11 @@ Masking goes by field number and tag, and covers values only. **In a message wit
 
 ## What it does not do yet
 
-`FieldTable` covers messages with a message type of 4 ASCII characters, a binary bitmap for fields 2 to 128, raw bytes, text in ASCII and some other single-byte code pages, such as ISO 8859-2, and lengths in ASCII digits. It has no field form for:
+`FieldTable` covers messages with a message type in ASCII or packed BCD, a binary bitmap for fields 2 to 128, raw bytes, digits in packed BCD, text in ASCII, EBCDIC and some other single-byte code pages, such as ISO 8859-2, and lengths in ASCII or EBCDIC digits. It does not read or write:
 
-- packed BCD values,
-- EBCDIC text,
-- lengths in BCD or binary.
+- lengths in BCD or binary,
+- a message type in EBCDIC,
+- a bitmap in hexadecimal text.
 
 `BitmapWalker` is the lower level for reading other layouts, for example a bitmap in hexadecimal text; it does not compute the bitmap of a new message. PACQ handles the message only: no network connection, no length header in front of a message, no cryptography.
 
@@ -168,7 +169,7 @@ Masking goes by field number and tag, and covers values only. **In a message wit
 | Module | Content |
 |---|---|
 | `pacq-core` | buffer, typed messages, specs, errors and the parse trace |
-| `pacq-iso8583` | ISO 8583: bitmap, field forms, tables of fields |
+| `pacq-iso8583` | ISO 8583: bitmap, field forms (text, packed BCD, raw bytes, nested formats), tables of fields |
 | `pacq-ber-tlv` | BER-TLV with a table of your own tags, in binary or in hex text |
 | `pacq-tlv-emv` | EMV tags in BER-TLV, in binary or in hex text |
 | `pacq-trace-jackson` | the parse trace as JSON |

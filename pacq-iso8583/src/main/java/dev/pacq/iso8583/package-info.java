@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 /**
- * ISO 8583 format module providing bitmap engine and field encoding support.
+ * ISO 8583: {@link dev.pacq.iso8583.FieldTable} reads and writes a dialect declared as a table of fields, with
+ * text in ASCII, EBCDIC and other single-byte code pages, digits in packed BCD, raw bytes and nested formats.
+ * {@link dev.pacq.iso8583.BitmapWalker} is the lower level for reading other layouts.
  */
 package dev.pacq.iso8583;

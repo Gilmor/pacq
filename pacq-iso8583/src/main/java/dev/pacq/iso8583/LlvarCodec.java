@@ -17,21 +17,16 @@ package dev.pacq.iso8583;
 
 import cz.gil.outcome.Outcome;
 import dev.pacq.core.PacqBuf;
-import dev.pacq.core.field.PrefixKind;
 import dev.pacq.core.layer.Layer;
 import dev.pacq.core.layer.Layers;
 import dev.pacq.core.layer.ParseCtx;
 import dev.pacq.core.layer.PrefixPart;
 import dev.pacq.core.layer.PrefixedLayer;
 import dev.pacq.core.layer.SerCtx;
-import dev.pacq.core.outcome.ParseError;
 import dev.pacq.core.outcome.SerializationError;
 import io.vavr.collection.List;
 
 import java.nio.charset.Charset;
-import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.function.IntFunction;
 
@@ -141,28 +136,17 @@ public final class LlvarCodec {
      */
     static final class VarLenTextLayer implements PrefixedLayer<String> {
 
-        private final int prefixDigits;
-        private final int maxLength;
+        private final LengthPrefix prefix;
 
         /** The layer of a payload of the given length. */
         private final IntFunction<Layer<PacqBuf, String>> payload;
 
         VarLenTextLayer(int prefixDigits, int maxLength, IntFunction<Layer<PacqBuf, String>> payload) {
-            // A prefix of ten digits can hold a number that does not fit an int.
-            if (prefixDigits < 1 || prefixDigits > 9) {
-                throw new IllegalArgumentException("prefixDigits must be in [1, 9], got: " + prefixDigits);
-            }
-            if (maxLength < 0) {
-                throw new IllegalArgumentException("maxLength must be >= 0, got: " + maxLength);
-            }
-            int maxPrefixValue = (int) Math.pow(10, prefixDigits) - 1;
-            if (maxLength > maxPrefixValue) {
-                throw new IllegalArgumentException(
-                        "maxLength " + maxLength + " exceeds the largest value a " + prefixDigits
-                        + "-digit prefix can encode (" + maxPrefixValue + ")");
-            }
-            this.prefixDigits = prefixDigits;
-            this.maxLength = maxLength;
+            this(new LengthPrefix(prefixDigits, maxLength, LengthEncoding.ASCII), payload);
+        }
+
+        VarLenTextLayer(LengthPrefix prefix, IntFunction<Layer<PacqBuf, String>> payload) {
+            this.prefix = prefix;
             this.payload = payload;
         }
 
@@ -170,41 +154,15 @@ public final class LlvarCodec {
         public Outcome<String> parse(PacqBuf input, ParseCtx ctx) {
             Objects.requireNonNull(input, "input");
             Objects.requireNonNull(ctx, "ctx");
-            int base = input.readerIndex();
-            if (input.readableBytes() < prefixDigits) {
-                return Outcome.failure(ParseError.of(
-                        ctx.absoluteOffset(),
-                        prefixDigits + " ASCII length-prefix digits",
-                        "only " + input.readableBytes() + " readable"));
-            }
-            byte[] prefixBytes = input.getBytes(base, prefixDigits);
-            for (int i = 0; i < prefixBytes.length; i++) {
-                if (prefixBytes[i] < '0' || prefixBytes[i] > '9') {
-                    return Outcome.failure(ParseError.of(
-                            ctx.absoluteOffset() + i,
-                            "ASCII digit '0'-'9' (length prefix)",
-                            "0x" + Integer.toHexString(prefixBytes[i] & 0xFF).toUpperCase(Locale.ROOT)));
+            return prefix.contentOf(input, ctx).flatMap(content -> {
+                int length = content.readableBytes();
+                Outcome<String> value = payload.apply(length)
+                        .parse(content, ParseCtx.at(ctx.absoluteOffset() + prefix.digits()));
+                if (value.isSuccess()) {
+                    input.readerIndex(input.readerIndex() + prefix.digits() + length);
                 }
-            }
-            int length = Integer.parseInt(new String(prefixBytes, StandardCharsets.US_ASCII));
-            if (length > maxLength) {
-                return Outcome.failure(ParseError.of(
-                        ctx.absoluteOffset(),
-                        "length prefix <= " + maxLength,
-                        "length prefix " + length));
-            }
-            if (input.readableBytes() - prefixDigits < length) {
-                return Outcome.failure(ParseError.of(
-                        ctx.absoluteOffset() + prefixDigits,
-                        length + " payload bytes",
-                        "only " + (input.readableBytes() - prefixDigits) + " readable"));
-            }
-            Outcome<String> value = payload.apply(length).parse(
-                    input.slice(base + prefixDigits, length), ParseCtx.at(ctx.absoluteOffset() + prefixDigits));
-            if (value.isSuccess()) {
-                input.readerIndex(base + prefixDigits + length);
-            }
-            return value;
+                return value;
+            });
         }
 
         @Override
@@ -213,22 +171,17 @@ public final class LlvarCodec {
             Objects.requireNonNull(ctx, "ctx");
             // One character is one byte in every payload layer, so both lengths are the same.
             int length = value.length();
-            if (length > maxLength) {
-                return Outcome.failure(SerializationError.of(
-                        "llvar(" + prefixDigits + "): value byte-length " + length + " exceeds max " + maxLength));
+            if (length > prefix.maxLength()) {
+                return Outcome.failure(SerializationError.of("llvar(" + prefix.digits() + "): value byte-length "
+                        + length + " exceeds max " + prefix.maxLength()));
             }
-            return payload.apply(length).serialize(value, ctx).map(encoded -> {
-                byte[] prefix = String.format(Locale.ROOT, "%0" + prefixDigits + "d", length)
-                        .getBytes(StandardCharsets.US_ASCII);
-                byte[] combined = Arrays.copyOf(prefix, prefixDigits + length);
-                System.arraycopy(encoded.getBytes(0, length), 0, combined, prefixDigits, length);
-                return PacqBuf.wrap(combined);
-            });
+            return payload.apply(length).serialize(value, ctx)
+                    .map(encoded -> prefix.inFrontOf(encoded.getBytes(0, length)));
         }
 
         @Override
         public List<PrefixPart> prefixes(PacqBuf field) {
-            return List.of(new PrefixPart(PrefixKind.LENGTH, prefixDigits));
+            return prefix.parts();
         }
     }
 }

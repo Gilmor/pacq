@@ -28,9 +28,7 @@ import dev.pacq.core.layer.ParseCtx;
 import dev.pacq.core.outcome.ParseError;
 import dev.pacq.core.outcome.SerializationError;
 import dev.pacq.core.sensitivity.FieldSensitivity;
-import io.vavr.control.Option;
 
-import java.nio.charset.Charset;
 import java.util.Objects;
 import java.util.function.Function;
 
@@ -88,13 +86,11 @@ public final class NestedField<C> extends FieldForm<Message<C>> {
      */
     public static final FieldKey<Object, byte[]> UNREADABLE = FieldKey.of("UNREADABLE");
 
-    private static final int MAX_PREFIX_DIGITS = 9;
-
     /** Digits of the length prefix, 0 for a fixed length. */
     private final int prefixDigits;
 
-    /** Reads and writes the content as bytes with its length prefix, and checks its length. */
-    private final Layer<PacqBuf, byte[]> envelope;
+    /** The fixed or the largest length of the content in bytes. */
+    private final int length;
 
     private final Function<PacqBuf, PacqSpec<C>> forReading;
     private final Function<Message<C>, PacqSpec<C>> forWriting;
@@ -102,13 +98,15 @@ public final class NestedField<C> extends FieldForm<Message<C>> {
     /** Whether a content that cannot be read is kept under {@link #UNREADABLE}. */
     private final boolean keepsUnreadable;
 
-    private NestedField(int prefixDigits, Layer<PacqBuf, byte[]> envelope,
+    private NestedField(int prefixDigits, int length,
                         Function<PacqBuf, PacqSpec<C>> forReading, Function<Message<C>, PacqSpec<C>> forWriting,
                         boolean keepsUnreadable) {
         super(Message.class);
         this.keepsUnreadable = keepsUnreadable;
         this.prefixDigits = prefixDigits;
-        this.envelope = envelope;
+        this.length = length;
+        // Refuses a wrong argument here, not at the first message.
+        envelope(FieldTable.Settings.DEFAULT);
         this.forReading = Objects.requireNonNull(forReading, "forReading");
         this.forWriting = Objects.requireNonNull(forWriting, "forWriting");
     }
@@ -126,11 +124,13 @@ public final class NestedField<C> extends FieldForm<Message<C>> {
      */
     public static <C> NestedField<C> fixed(int length, Function<PacqBuf, PacqSpec<C>> forReading,
                                            Function<Message<C>, PacqSpec<C>> forWriting) {
-        return new NestedField<>(0, Layers.fixedBytes(length), forReading, forWriting, false);
+        return new NestedField<>(0, length, forReading, forWriting, false);
     }
 
     /**
-     * Returns a nested format behind the length of its content in ASCII decimal digits.
+     * Returns a nested format behind the length of its content in decimal digits, in ASCII unless the table says
+     * otherwise, see {@link FieldTable.Builder#lengthPrefixes(LengthEncoding)}. The lengths inside the content are
+     * up to its format.
      *
      * @param prefixDigits the number of prefix digits; must be in {@code [1, 9]}.
      * @param maxLength    the largest length of the content in bytes, for reading and for writing; must not
@@ -145,11 +145,10 @@ public final class NestedField<C> extends FieldForm<Message<C>> {
     public static <C> NestedField<C> variable(int prefixDigits, int maxLength,
                                               Function<PacqBuf, PacqSpec<C>> forReading,
                                               Function<Message<C>, PacqSpec<C>> forWriting) {
-        if (prefixDigits < 1 || prefixDigits > MAX_PREFIX_DIGITS) {
+        if (prefixDigits < 1) {
             throw new IllegalArgumentException("prefixDigits must be in [1, 9], got: " + prefixDigits);
         }
-        return new NestedField<>(prefixDigits, new LlvarBinaryCodec.VarLenBinaryLayer(prefixDigits, maxLength),
-                forReading, forWriting, false);
+        return new NestedField<>(prefixDigits, maxLength, forReading, forWriting, false);
     }
 
     /**
@@ -169,32 +168,37 @@ public final class NestedField<C> extends FieldForm<Message<C>> {
      * @return the form; this one does not change.
      */
     public NestedField<C> keepUnreadable() {
-        return new NestedField<>(prefixDigits, envelope, forReading, forWriting, true);
+        return new NestedField<>(prefixDigits, length, forReading, forWriting, true);
+    }
+
+    /** Returns the layer that reads and writes the content as bytes with its length prefix, and checks its length. */
+    private Layer<PacqBuf, byte[]> envelope(FieldTable.Settings settings) {
+        return BinaryField.layer(prefixDigits, length, settings);
     }
 
     @Override
     <S> int declare(PacqSpec.Builder<S> spec, FieldTable.Row<Message<C>> row, PacqBuf message, int offset,
-                    Option<Charset> tableCharset) {
+                    FieldTable.Settings settings) {
         PacqBuf rest = message.slice(offset, message.writerIndex() - offset);
-        Outcome<byte[]> content = envelope.parse(rest, ParseCtx.at(offset));
+        Outcome<byte[]> content = envelope(settings).parse(rest, ParseCtx.at(offset));
         if (content.isFailure()) {
             spec.failWith(named((ParseError) content.causeOption().get(), row.label()));
             return BitmapWalker.STOP;
         }
         FieldKey<S, Message<C>> key = FieldKey.of(row.number());
-        int length = content.get().length;
+        int contentLength = content.get().length;
         PacqSpec<C> nested = Objects.requireNonNull(forReading.apply(PacqBuf.wrap(content.get())),
                 () -> "forReading returned null for " + row.label());
         PacqSpec<C> reader = keepsUnreadable && !canReadAsChild(nested, content.get())
-                ? blockSpec(length, row.sensitivity())
+                ? blockSpec(contentLength, row.sensitivity())
                 : nested;
-        spec.withChildFormat(key, length, reader)
+        spec.withChildFormat(key, contentLength, reader)
                 .name(row.name())
                 .censor(row.sensitivity());
         if (prefixDigits > 0) {
             spec.prefix(PrefixKind.LENGTH, prefixDigits);
         }
-        return offset + prefixDigits + length;
+        return offset + prefixDigits + contentLength;
     }
 
     /**
@@ -224,7 +228,7 @@ public final class NestedField<C> extends FieldForm<Message<C>> {
     }
 
     /** Returns the bytes of the field for a message with {@link #UNREADABLE}. */
-    private Outcome<byte[]> writeBlock(Message<C> value) {
+    private Outcome<byte[]> writeBlock(Message<C> value, FieldTable.Settings settings) {
         int fields = value.fieldIds().size();
         if (fields > 1) {
             return Outcome.failure(SerializationError.of(
@@ -232,14 +236,14 @@ public final class NestedField<C> extends FieldForm<Message<C>> {
         }
         // A caller can put a value of another type under another key of the same id.
         return value.navigate(UNREADABLE.id()).get() instanceof byte[] content
-                ? encode(envelope, content)
+                ? encode(envelope(settings), content)
                 : Outcome.failure(SerializationError.of("expected a byte[] under UNREADABLE"));
     }
 
     @Override
-    Outcome<byte[]> write(Message<C> value, Option<Charset> tableCharset) {
+    Outcome<byte[]> write(Message<C> value, FieldTable.Settings settings) {
         if (keepsUnreadable && value.fieldIds().contains(UNREADABLE.id())) {
-            return writeBlock(value);
+            return writeBlock(value, settings);
         }
         PacqSpec<C> nested = Objects.requireNonNull(forWriting.apply(value), "forWriting returned null");
         Outcome<byte[]> content = writeAsChild(nested, value);
@@ -248,7 +252,7 @@ public final class NestedField<C> extends FieldForm<Message<C>> {
             Outcome<byte[]> alone = nested.serialize(value);
             return alone.isFailure() ? alone : content;
         }
-        return encode(envelope, content.get());
+        return encode(envelope(settings), content.get());
     }
 
     /**

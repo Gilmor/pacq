@@ -18,6 +18,7 @@ package dev.pacq.iso8583;
 import dev.pacq.core.FieldKey;
 import dev.pacq.core.PacqBuf;
 import dev.pacq.core.PacqSpec;
+import dev.pacq.core.layer.Layer;
 import dev.pacq.core.layer.Layers;
 import dev.pacq.core.outcome.ParseError;
 
@@ -180,7 +181,15 @@ public final class BitmapWalker<S> {
         if (!start.equals(opening)) {
             return end(offset, '"' + opening + "\" (" + name + ")", "other characters");
         }
-        builder.withField(key, Layers.asciiText(length));
+        return header(key, length, name, Layers.asciiText(length));
+    }
+
+    /** Declares a header of {@code length} bytes in front of the bitmap that {@code layer} reads. */
+    BitmapWalker<S> header(FieldKey<S, String> key, int length, String name, Layer<PacqBuf, String> layer) {
+        if (ended || isCut(length, name)) {
+            return this;
+        }
+        builder.withField(key, layer);
         offset += length;
         return this;
     }
@@ -271,22 +280,7 @@ public final class BitmapWalker<S> {
      */
     public static int offsetBehind(PacqBuf message, int offset, int prefixDigits, int length) {
         Objects.requireNonNull(message, "message");
-        long end = message.writerIndex();
-        long valueStart = (long) offset + prefixDigits;
-        if (valueStart > end) {
-            return STOP;
-        }
-        int valueLength = length;
-        if (prefixDigits > 0) {
-            valueLength = 0;
-            for (byte digit : message.getBytes(offset, prefixDigits)) {
-                if (digit < '0' || digit > '9') {
-                    return STOP;
-                }
-                valueLength = 10 * valueLength + digit - '0';
-            }
-        }
-        return valueLength <= length && valueStart + valueLength <= end ? (int) valueStart + valueLength : STOP;
+        return LengthPrefix.offsetBehind(message, offset, prefixDigits, length, LengthEncoding.ASCII);
     }
 
     private boolean isCut(int length, String name) {

@@ -39,7 +39,8 @@ class StripAccentsTest {
     private static final Charset WINDOWS_1250 = Charset.forName("windows-1250");
     private static final List<Charset> CODE_PAGES = List.of(StandardCharsets.US_ASCII, StandardCharsets.ISO_8859_1,
             Charset.forName("ISO-8859-2"), Charset.forName("ISO-8859-15"), WINDOWS_1250,
-            Charset.forName("windows-1252"));
+            Charset.forName("windows-1252"), Charset.forName("IBM037"), Charset.forName("IBM273"),
+            Charset.forName("IBM500"), Charset.forName("IBM1047"));
 
     private static FieldTable<Toy> table(TextField form) {
         return FieldTable.<Toy>builder(new Toy()).field(NAME, "Name", form).build();
@@ -127,8 +128,11 @@ class StripAccentsTest {
             for (int value = 0; value < 256; value++) {
                 String character = new String(new byte[] {(byte) value}, codePage);
                 if (!character.equals("\uFFFD")) {
+                    // Java reads 0x15 and 0x25 as a line feed in these three code pages.
+                    boolean secondLineFeed =
+                            value == 0x25 && List.of("IBM037", "IBM273", "IBM500").contains(codePage.name());
                     assertThat(write(table, character).get()[12]).as("0x%x in %s", value, codePage)
-                            .isEqualTo((byte) value);
+                            .isEqualTo((byte) (secondLineFeed ? 0x15 : value));
                     kept++;
                 }
             }

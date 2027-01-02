@@ -61,17 +61,22 @@ import java.util.TreeSet;
  * ParseResult<MyDialect> result = table.parse(PacqBuf.wrap(received));
  * }</pre>
  *
- * <p><strong>Message.</strong> The message type (4 ASCII characters), a binary bitmap of 8 bytes, 16 when
- * bit 1 announces the secondary one, and the announced fields in ascending order.
+ * <p><strong>Message.</strong> The message type (4 ASCII characters, or 4 digits in packed BCD, see
+ * {@link Builder#messageType(MessageTypeEncoding)}), a binary bitmap of 8 bytes, 16 when bit 1 announces the
+ * secondary one, and the announced fields in ascending order. The digits of a length in front of a field are
+ * ASCII, or EBCDIC, see {@link Builder#lengthPrefixes(LengthEncoding)}.
  *
  * <p><strong>Keys.</strong> {@code FieldKey.of("MTI")} with a {@code String}, {@code FieldKey.of("BITMAP")}
- * with a {@code byte[]}, and every field under its number, with a {@code String} for a {@link TextField}, a
- * {@code byte[]} for a {@link BinaryField} and a {@link Message} for a {@link NestedField}.
+ * with a {@code byte[]}, and every field under its number, with a {@code String} for a {@link TextField}
+ * and a {@link BcdField}, a {@code byte[]} for a {@link BinaryField} and a {@link Message} for a
+ * {@link NestedField}.
  *
  * <p><strong>Sensitivity.</strong> A field without {@link Builder#censor} is masked, so a forgotten
  * declaration hides the value; for a {@link NestedField} this holds for all values in it. Masking goes by
  * field number: in a message with a wrong bitmap or length, card data can be read as another field and
- * displayed in clear.
+ * displayed in clear. A custom mask gets the bytes of the field: {@code SensitivityMasks.track2()} knows the
+ * separator of an ASCII text only. Over an EBCDIC code page or packed BCD it leaves the end of the track 2 data
+ * readable; use {@link FieldSensitivity#hidden()} there. For card numbers in packed BCD see {@link BcdField}.
  *
  * <h2>Thread Safety</h2>
  * <p>Immutable — safe for concurrent use. The {@link Builder} is not.</p>
@@ -80,6 +85,7 @@ import java.util.TreeSet;
  */
 public final class FieldTable<S> {
 
+    /** Characters of the message type, which are digits when it is sent in BCD. */
     private static final int MTI_LENGTH = 4;
     private static final String MTI = "MTI";
     private static final String BITMAP = "BITMAP";
@@ -96,12 +102,29 @@ public final class FieldTable<S> {
 
     private final S marker;
     private final SortedMap<Integer, Row<?>> rows;
-    private final Option<Charset> charset;
+    private final Settings settings;
 
-    private FieldTable(S marker, SortedMap<Integer, Row<?>> rows, Option<Charset> charset) {
+    private FieldTable(S marker, SortedMap<Integer, Row<?>> rows, Settings settings) {
         this.marker = marker;
         this.rows = rows;
-        this.charset = charset;
+        this.settings = settings;
+    }
+
+    /**
+     * What a table sets for all its fields.
+     *
+     * @param charset     the code page of a text without its own.
+     * @param lengths     how the lengths in front of the fields are written.
+     * @param messageType how the message type is written.
+     */
+    record Settings(Option<Charset> charset, LengthEncoding lengths, MessageTypeEncoding messageType) {
+
+        static final Settings DEFAULT =
+                new Settings(Option.none(), LengthEncoding.ASCII, MessageTypeEncoding.ASCII);
+
+        Settings withCharset(Charset codePage) {
+            return new Settings(Option.some(requireSupported(codePage)), lengths, messageType);
+        }
     }
 
     /** One field of the table. */
@@ -112,8 +135,8 @@ public final class FieldTable<S> {
             return "field " + number + " (" + name + ")";
         }
 
-        <S> int declare(PacqSpec.Builder<S> builder, PacqBuf message, int offset, Option<Charset> tableCharset) {
-            return form.declare(builder, this, message, offset, tableCharset);
+        <S> int declare(PacqSpec.Builder<S> builder, PacqBuf message, int offset, Settings settings) {
+            return form.declare(builder, this, message, offset, settings);
         }
 
         Row<T> withSensitivity(FieldSensitivity replacement) {
@@ -145,7 +168,9 @@ public final class FieldTable<S> {
     /**
      * Returns this table with another code page, for a partner that writes its texts in it. A field that
      * declares its own code page keeps it. The texts inside a {@link NestedField} do not get it: their format
-     * needs its own code page.
+     * needs its own code page. The message type and the lengths stay as this table writes them. With an EBCDIC
+     * code page {@code SensitivityMasks.track2()} no longer hides the end of track 2 data, see the class
+     * description.
      *
      * @param codePage a code page that {@link Layers#text(int, Charset)} supports; must not be {@code null}.
      * @return the table with the code page; this one does not change.
@@ -153,7 +178,7 @@ public final class FieldTable<S> {
      * @throws NullPointerException     if {@code codePage} is {@code null}.
      */
     public FieldTable<S> withCharset(Charset codePage) {
-        return new FieldTable<>(marker, rows, Option.some(requireSupported(codePage)));
+        return new FieldTable<>(marker, rows, settings.withCharset(codePage));
     }
 
     /**
@@ -173,8 +198,10 @@ public final class FieldTable<S> {
         Objects.requireNonNull(buf, "buf");
         FieldKey<S, String> mti = FieldKey.of(MTI_ID);
         FieldKey<S, byte[]> bitmap = FieldKey.of(BITMAP_ID);
-        return BitmapWalker.of(marker, buf)
-                .header(mti, MTI_LENGTH, MTI)
+        BitmapWalker<S> walker = BitmapWalker.of(marker, buf);
+        return (settings.messageType() == MessageTypeEncoding.BCD
+                ? walker.header(mti, MTI_LENGTH / 2, MTI, FieldForm.named(BcdField.fixedLayer(MTI_LENGTH), MTI))
+                : walker.header(mti, MTI_LENGTH, MTI))
                 .bitmap(BitmapEncoding.BINARY, true,
                         (builder, length) -> builder.withField(bitmap, Layers.fixedBytes(length)))
                 .fieldsAt("a field number declared in the field table", "bitmap bit set for undeclared field ",
@@ -184,7 +211,7 @@ public final class FieldTable<S> {
 
     private int declare(PacqSpec.Builder<S> builder, int number, PacqBuf message, int offset) {
         Option<Row<?>> row = Option.of(rows.get(number));
-        return row.isDefined() ? row.get().declare(builder, message, offset, charset) : BitmapWalker.UNDECLARED;
+        return row.isDefined() ? row.get().declare(builder, message, offset, settings) : BitmapWalker.UNDECLARED;
     }
 
     /**
@@ -192,7 +219,7 @@ public final class FieldTable<S> {
      * message type; a value under the key {@code MTI} overwrites it.
      *
      * @param mti the message type, for example {@code "0200"}; must not be {@code null}. Whether it has 4
-     *            ASCII characters is checked by {@link #serialize(Message)}.
+     *            ASCII characters, or 4 digits for BCD, is checked by {@link #serialize(Message)}.
      * @return the builder.
      * @throws NullPointerException if {@code mti} is {@code null}.
      */
@@ -210,17 +237,26 @@ public final class FieldTable<S> {
      * inside a {@link NestedField} both are up to its format. The error of the refused value is in
      * {@link SerializationError#causes()}. An error is returned for
      * <ul>
-     *   <li>a missing message type, or one that has not 4 ASCII characters;</li>
+     *   <li>a missing message type, or one that has not 4 ASCII characters, or 4 digits for BCD;</li>
      *   <li>a value under a key that this table does not declare, another occurrence of a declared field
      *       included: nothing is left out silently;</li>
      *   <li>a value the form of its field refuses, for example a longer one or one of another type;</li>
      *   <li>a {@link NestedField} whose content is nested deeper than can be read, see there.</li>
      * </ul>
      *
-     * <p>A message written from a parsed one has the same bytes, with these exceptions: the bytes of
-     * {@code UNKNOWN} nodes, which a message does not hold; a secondary bitmap that announced no field; the
-     * content of a {@link NestedField}, which is written as its format writes it (EMV writes a length in its
-     * shortest form); and a text byte above {@code 0x7F} in a field without a code page, which is an error.
+     * <p>A message written from a parsed one has the same bytes, with these exceptions:
+     * <ul>
+     *   <li>the bytes of {@code UNKNOWN} nodes, which a message does not hold;</li>
+     *   <li>a secondary bitmap that announced no field;</li>
+     *   <li>the content of a {@link NestedField}, which is written as its format writes it (EMV writes a length
+     *       in its shortest form);</li>
+     *   <li>a text byte above {@code 0x7F} in a field without a code page, or one the code page does not define,
+     *       which is an error;</li>
+     *   <li>the text byte {@code 0x25} in IBM037, IBM273 or IBM500, which is written as {@code 0x15}, see
+     *       {@link Layers#text(int, Charset)};</li>
+     *   <li>the padding of {@link BcdField#track2(int, int)}: {@code FF} bytes behind the data are not
+     *       written.</li>
+     * </ul>
      *
      * @param message the message to write; must not be {@code null}.
      * @return the bytes, or a {@link SerializationError}; never {@code null}.
@@ -241,7 +277,11 @@ public final class FieldTable<S> {
         if (mti.isEmpty()) {
             return failed(MTI, "the message has none");
         }
-        Outcome<byte[]> header = TextField.fixed(MTI_LENGTH).writeAny(mti.get(), Option.none());
+        FieldForm<String> mtiForm = settings.messageType() == MessageTypeEncoding.BCD
+                ? BcdField.fixed(MTI_LENGTH)
+                : TextField.fixed(MTI_LENGTH);
+        // Not the settings of the table: its code page does not hold for the message type.
+        Outcome<byte[]> header = mtiForm.writeAny(mti.get(), Settings.DEFAULT);
         if (header.isFailure()) {
             return failed(MTI, header.causeOption().get());
         }
@@ -251,7 +291,7 @@ public final class FieldTable<S> {
         out.writeBytes(bitmap(present));
         for (int number : present) {
             Row<?> row = rows.get(number);
-            Outcome<byte[]> field = row.form().writeAny(message.navigate(FieldId.numeric(number)).get(), charset);
+            Outcome<byte[]> field = row.form().writeAny(message.navigate(FieldId.numeric(number)).get(), settings);
             if (field.isFailure()) {
                 return failed(row.label(), field.causeOption().get());
             }
@@ -304,7 +344,7 @@ public final class FieldTable<S> {
 
         private final S marker;
         private final SortedMap<Integer, Row<?>> rows = new TreeMap<>();
-        private Option<Charset> charset = Option.none();
+        private Settings settings = Settings.DEFAULT;
         private Option<Integer> last = Option.none();
 
         private Builder(S marker) {
@@ -378,7 +418,9 @@ public final class FieldTable<S> {
         /**
          * Sets the code page of every text field that does not declare its own. Without this call such a
          * field is read as ISO 8859-1 and written as US-ASCII, see {@link Layers#text(int)}. The texts inside
-         * a {@link NestedField} do not get it: their format needs its own code page.
+         * a {@link NestedField} do not get it: their format needs its own code page. An EBCDIC code page changes
+         * neither the lengths nor the message type, see {@link #lengthPrefixes(LengthEncoding)} and
+         * {@link #messageType(MessageTypeEncoding)}.
          *
          * @param codePage a code page that {@link Layers#text(int, Charset)} supports; must not be
          *                 {@code null}.
@@ -387,7 +429,37 @@ public final class FieldTable<S> {
          * @throws NullPointerException     if {@code codePage} is {@code null}.
          */
         public Builder<S> charset(Charset codePage) {
-            charset = Option.some(requireSupported(codePage));
+            settings = settings.withCharset(codePage);
+            return this;
+        }
+
+        /**
+         * Sets how the message type is written; ASCII without this call. Its value under the key {@code MTI} is a
+         * text of 4 characters in both cases.
+         *
+         * @param encoding {@link MessageTypeEncoding#BCD} for 4 digits in 2 bytes; must not be {@code null}.
+         * @return this builder.
+         * @throws NullPointerException if {@code encoding} is {@code null}.
+         */
+        public Builder<S> messageType(MessageTypeEncoding encoding) {
+            settings = new Settings(settings.charset(), settings.lengths(),
+                    Objects.requireNonNull(encoding, "encoding"));
+            return this;
+        }
+
+        /**
+         * Sets how the digits of the length in front of every variable field are written; ASCII without this call.
+         * It holds for a field of any form and does not depend on a code page: with
+         * {@link LengthEncoding#EBCDIC} an ASCII text has an EBCDIC length too. The lengths inside a
+         * {@link NestedField} are up to its format.
+         *
+         * @param encoding how the digits are written; must not be {@code null}.
+         * @return this builder.
+         * @throws NullPointerException if {@code encoding} is {@code null}.
+         */
+        public Builder<S> lengthPrefixes(LengthEncoding encoding) {
+            settings = new Settings(settings.charset(), Objects.requireNonNull(encoding, "encoding"),
+                    settings.messageType());
             return this;
         }
 
@@ -397,7 +469,7 @@ public final class FieldTable<S> {
          * @return the table.
          */
         public FieldTable<S> build() {
-            return new FieldTable<>(marker, Collections.unmodifiableSortedMap(new TreeMap<>(rows)), charset);
+            return new FieldTable<>(marker, Collections.unmodifiableSortedMap(new TreeMap<>(rows)), settings);
         }
     }
 }

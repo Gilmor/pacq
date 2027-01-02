@@ -59,9 +59,12 @@ import java.util.TreeSet;
  */
 public final class Layers {
 
-    /** The code pages of {@link #text(int, Charset)}: single-byte, and equal to US-ASCII below {@code 0x80}. */
-    private static final Set<String> CODE_PAGES =
-            Set.of("US-ASCII", "ISO-8859-1", "ISO-8859-2", "ISO-8859-15", "windows-1250", "windows-1252");
+    /**
+     * The code pages of {@link #text(int, Charset)}, all single-byte. Those named IBM are EBCDIC, the others are
+     * equal to US-ASCII below {@code 0x80}. Only names, because a Java runtime can lack the EBCDIC ones.
+     */
+    private static final Set<String> CODE_PAGES = Set.of("US-ASCII", "ISO-8859-1", "ISO-8859-2", "ISO-8859-15",
+            "windows-1250", "windows-1252", "IBM037", "IBM273", "IBM500", "IBM1047");
 
     private Layers() {
         // utility class — no instances
@@ -154,16 +157,23 @@ public final class Layers {
     /**
      * Returns a layer that reads and writes exactly {@code length} bytes of text in a single-byte code page.
      *
-     * <p>Supported code pages: US-ASCII, ISO-8859-1, ISO-8859-2, ISO-8859-15, windows-1250 and
-     * windows-1252. Others are refused: the length of a field counts bytes, so one byte has to be one
-     * character.
+     * <p>Supported code pages: US-ASCII, ISO-8859-1, ISO-8859-2, ISO-8859-15, windows-1250, windows-1252, and
+     * the EBCDIC ones IBM037, IBM273, IBM500 and IBM1047. Others are refused: the length of a field counts bytes,
+     * so one byte has to be one character.
+     *
+     * <p>In OpenJDK 17 for Linux the EBCDIC code pages are in the module {@code jdk.charsets}, so a runtime image
+     * made with {@code jlink} has to include it ({@code --add-modules jdk.charsets}). Without it
+     * {@code Charset.forName("IBM273")} throws {@link java.nio.charset.UnsupportedCharsetException}, an
+     * {@link IllegalArgumentException} with the name of the code page.
      *
      * <p><strong>Parse:</strong> a byte the code page does not define becomes the replacement character
      * {@code U+FFFD} and does not fail the parse. Returns {@code Outcome.failure(ParseError)} only if
      * fewer than {@code length} bytes are available.
      *
      * <p><strong>Serialize:</strong> returns {@code Outcome.failure(SerializationError)} for a character the
-     * code page does not have, {@code U+FFFD} included, and for a length mismatch.
+     * code page does not have, {@code U+FFFD} included, and for a length mismatch. A byte that the code page
+     * defines is written back as it was read, with one exception: in IBM037, IBM273 and IBM500 Java reads both
+     * {@code 0x15} and {@code 0x25} as a line feed and writes {@code 0x15}.
      *
      * @param length  the exact number of bytes/characters; must be &ge; 0.
      * @param charset one of the supported code pages; must not be {@code null}.
