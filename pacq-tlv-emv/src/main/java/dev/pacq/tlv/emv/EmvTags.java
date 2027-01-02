@@ -67,8 +67,8 @@ public final class EmvTags {
     public static final FieldKey<EmvBerTlvSpec, byte[]> TAG_9C_TRANSACTION_TYPE = FieldKey.of("9C");
 
     /**
-     * Tag {@code 57} — Track 2 Equivalent Data. Sensitive: declared {@code HIDDEN} by
-     * {@code ConstructedTagParser} whenever this tag appears in a parsed stream.
+     * Tag {@code 57} — Track 2 Equivalent Data. Sensitive: {@code HIDDEN} whenever
+     * this tag appears in a parsed stream.
      */
     public static final FieldKey<EmvBerTlvSpec, byte[]> TAG_57_TRACK2_EQUIVALENT_DATA = FieldKey.of("57");
 
@@ -102,8 +102,8 @@ public final class EmvTags {
     public static final FieldKey<EmvBerTlvSpec, byte[]> TAG_9F1E_IFD_SERIAL_NUMBER = FieldKey.of("9F1E");
 
     /**
-     * Tag {@code 9F26} — Application Cryptogram. Sensitive: declared {@code MASKED} by
-     * {@code ConstructedTagParser} whenever this tag appears in a parsed stream.
+     * Tag {@code 9F26} — Application Cryptogram. Sensitive: {@code MASKED} whenever this tag
+     * appears in a parsed stream.
      */
     public static final FieldKey<EmvBerTlvSpec, byte[]> TAG_9F26_APP_CRYPTOGRAM = FieldKey.of("9F26");
 
@@ -172,8 +172,7 @@ public final class EmvTags {
     /**
      * Returns the well-known {@link FieldKey} constant registered for {@code tagHex}, or
      * {@link Option#none()} when {@code tagHex} names an unrecognized/vendor tag (an
-     * unrecognized tag is still declared and parsed, just not resolved to a named constant — see
-     * {@code ConstructedTagParser}).
+     * unrecognized tag is still declared and parsed, just not resolved to a named constant).
      *
      * @param tagHex the tag hex string in any case; must not be {@code null}.
      * @return the matching well-known constant, or {@link Option#none()}.

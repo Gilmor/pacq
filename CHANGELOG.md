@@ -5,6 +5,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `pacq-ber-tlv`: `BerTlvTable` declares the tags of your own BER-TLV content for reading and writing, with templates. `asHexText()` is for content sent as hex characters.
+- `pacq-tlv-emv`: `EmvBerTlvSpec.asHexText()` reads and writes EMV data sent as hex characters.
+- `pacq-iso8583`: with `NestedField.keepUnreadable()` a content that its format cannot read does not fail the message. Its bytes are kept under `NestedField.UNREADABLE`, never shown, and written back unchanged.
+- `pacq-core`: a layer can give the text a trace shows for its value, `Layer.displayText`.
+
+### Changed
+
+- `pacq-core`: a trace shows the result of a custom mask as text also when the text of the field was sent as hex characters.
+
 ## [0.1.0] - 2027-01-01
 
 First public version.

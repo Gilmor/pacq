@@ -26,6 +26,8 @@ import dev.pacq.core.layer.Layer;
 import dev.pacq.core.layer.Layers;
 import dev.pacq.core.layer.ParseCtx;
 import dev.pacq.core.outcome.ParseError;
+import dev.pacq.core.outcome.SerializationError;
+import dev.pacq.core.sensitivity.FieldSensitivity;
 import io.vavr.control.Option;
 
 import java.nio.charset.Charset;
@@ -50,9 +52,14 @@ import java.util.function.Function;
  * {@link ParseError#deepest()} has the absolute offset of the bad byte. The tree keeps what was read of the
  * content. A content that the end of the message cuts is not read in part.
  *
+ * <p>With {@link #keepUnreadable()} such a content does not fail the message. The value of the field is then a
+ * nested message with the one field {@link #UNREADABLE}, which holds all bytes of the content, and the tree
+ * shows one node over them instead of what was read before the error. The next fields are read, and the block
+ * is written back with the same bytes. A wrong or cut length of the field itself is still an error.
+ *
  * <p><strong>Nesting.</strong> The message is level 1 and the content of the field level 2 of the depth limit
  * ({@link PacqSpec.Builder#withDepthLimit(int)}, 100 by default), for reading and for writing. So 98 EMV
- * templates fit inside each other in a field. A deeper content is an error.
+ * templates fit inside each other in a field. A deeper content is an error in the content.
  *
  * <p><strong>Sensitivity.</strong> The one of the field holds for everything nested in it, unless the nested
  * field declares a stronger one: {@code NONE < MASKED < CUSTOM < HIDDEN}. So a field without
@@ -60,7 +67,10 @@ import java.util.function.Function;
  * through its own mask. {@code censor(FieldSensitivity.none())} leaves the decision to the nested format. A
  * custom mask gets each nested value alone and replaces the stars of the nested format, so it can show more
  * than {@code none()} does: {@code SensitivityMasks.pan()} over EMV data shows the last 8 digits of the PAN in
- * tag 5A. Use {@code masked()}, {@code hidden()} or {@code none()} here.
+ * tag 5A. Of a content in hex text it gets the characters of the value, not the octets. Use {@code masked()},
+ * {@code hidden()} or {@code none()} here. A block under {@link #UNREADABLE} is
+ * never shown: it is masked, also with {@code none()}, and hidden when the field is hidden or has a custom mask,
+ * which does not get these bytes.
  *
  * <h2>Thread Safety</h2>
  * <p>Immutable — safe for concurrent use if the two functions are.</p>
@@ -68,6 +78,12 @@ import java.util.function.Function;
  * @param <C> the marker type of the nested format.
  */
 public final class NestedField<C> extends FieldForm<Message<C>> {
+
+    /**
+     * The key of the whole content of a field that its format could not read, in the nested message that
+     * {@link #keepUnreadable()} gives for it. The nested format must not have a field of this id.
+     */
+    public static final FieldKey<Object, byte[]> UNREADABLE = FieldKey.of("UNREADABLE");
 
     private static final int MAX_PREFIX_DIGITS = 9;
 
@@ -80,9 +96,14 @@ public final class NestedField<C> extends FieldForm<Message<C>> {
     private final Function<PacqBuf, PacqSpec<C>> forReading;
     private final Function<Message<C>, PacqSpec<C>> forWriting;
 
+    /** Whether a content that cannot be read is kept under {@link #UNREADABLE}. */
+    private final boolean keepsUnreadable;
+
     private NestedField(int prefixDigits, Layer<PacqBuf, byte[]> envelope,
-                        Function<PacqBuf, PacqSpec<C>> forReading, Function<Message<C>, PacqSpec<C>> forWriting) {
+                        Function<PacqBuf, PacqSpec<C>> forReading, Function<Message<C>, PacqSpec<C>> forWriting,
+                        boolean keepsUnreadable) {
         super(Message.class);
+        this.keepsUnreadable = keepsUnreadable;
         this.prefixDigits = prefixDigits;
         this.envelope = envelope;
         this.forReading = Objects.requireNonNull(forReading, "forReading");
@@ -102,7 +123,7 @@ public final class NestedField<C> extends FieldForm<Message<C>> {
      */
     public static <C> NestedField<C> fixed(int length, Function<PacqBuf, PacqSpec<C>> forReading,
                                            Function<Message<C>, PacqSpec<C>> forWriting) {
-        return new NestedField<>(0, Layers.fixedBytes(length), forReading, forWriting);
+        return new NestedField<>(0, Layers.fixedBytes(length), forReading, forWriting, false);
     }
 
     /**
@@ -125,7 +146,27 @@ public final class NestedField<C> extends FieldForm<Message<C>> {
             throw new IllegalArgumentException("prefixDigits must be in [1, 9], got: " + prefixDigits);
         }
         return new NestedField<>(prefixDigits, new LlvarBinaryCodec.VarLenBinaryLayer(prefixDigits, maxLength),
-                forReading, forWriting);
+                forReading, forWriting, false);
+    }
+
+    /**
+     * Returns this form with one change: a content that its format cannot read, or that is nested too deep, does
+     * not fail the message. All its bytes are kept under {@link #UNREADABLE} and written back unchanged. The
+     * reason why it could not be read is not reported.
+     *
+     * <pre>{@code
+     * NestedField.variable(3, 255, EmvBerTlvSpec::childSpec, EmvBerTlvSpec::childSpec).keepUnreadable()
+     * }</pre>
+     *
+     * <p>A nested message that holds only {@code UNREADABLE} is written as its bytes, with the length checks of
+     * the field and without the function for writing. {@code UNREADABLE} together with another field is an error.
+     *
+     * <p>Each content is read twice: to find out whether it can be read, and with the message.
+     *
+     * @return the form; this one does not change.
+     */
+    public NestedField<C> keepUnreadable() {
+        return new NestedField<>(prefixDigits, envelope, forReading, forWriting, true);
     }
 
     @Override
@@ -141,7 +182,10 @@ public final class NestedField<C> extends FieldForm<Message<C>> {
         int length = content.get().length;
         PacqSpec<C> nested = Objects.requireNonNull(forReading.apply(PacqBuf.wrap(content.get())),
                 () -> "forReading returned null for " + row.label());
-        spec.withChildFormat(key, length, nested)
+        PacqSpec<C> reader = keepsUnreadable && !canReadAsChild(nested, content.get())
+                ? blockSpec(length, row.sensitivity())
+                : nested;
+        spec.withChildFormat(key, length, reader)
                 .name(row.name())
                 .censor(row.sensitivity());
         if (prefixDigits > 0) {
@@ -150,8 +194,50 @@ public final class NestedField<C> extends FieldForm<Message<C>> {
         return offset + prefixDigits + length;
     }
 
+    /**
+     * Returns whether {@code nested} reads the content at the level of the field. It is read as the field of a
+     * one-field message, which is the level it has in the message: a {@link FieldTable} is always the outermost
+     * format of a parse, with the default depth limit.
+     */
+    private boolean canReadAsChild(PacqSpec<C> nested, byte[] content) {
+        return PacqSpec.<NestedField<C>>builder(this)
+                .withChildFormat(FieldKey.<NestedField<C>, Message<C>>of("content"), content.length, nested).build()
+                .parse(PacqBuf.wrap(content)).isSuccess();
+    }
+
+    /** Returns the spec that reads a content of {@code length} bytes as one block that is never shown. */
+    private static <C> PacqSpec<C> blockSpec(int length, FieldSensitivity field) {
+        // A custom mask of the field is stronger than masked and would get the bytes of the block.
+        boolean strongerThanMasked = FieldSensitivity.severityRank(field)
+                > FieldSensitivity.severityRank(FieldSensitivity.masked());
+        PacqSpec<?> block = PacqSpec.<Object>builder(UNREADABLE)
+                .withField(UNREADABLE, Layers.fixedBytes(length)).name("Unreadable content")
+                .censor(strongerThanMasked ? FieldSensitivity.hidden() : FieldSensitivity.masked())
+                .build();
+        // The marker type exists only at compile time, and a key of Object is a key of every format.
+        @SuppressWarnings("unchecked")
+        PacqSpec<C> typed = (PacqSpec<C>) block;
+        return typed;
+    }
+
+    /** Returns the bytes of the field for a message with {@link #UNREADABLE}. */
+    private Outcome<byte[]> writeBlock(Message<C> value) {
+        int fields = value.fieldIds().size();
+        if (fields > 1) {
+            return Outcome.failure(SerializationError.of(
+                    "UNREADABLE must be the only field of its message, got " + fields + " fields"));
+        }
+        // A caller can put a value of another type under another key of the same id.
+        return value.navigate(UNREADABLE.id()).get() instanceof byte[] content
+                ? encode(envelope, content)
+                : Outcome.failure(SerializationError.of("expected a byte[] under UNREADABLE"));
+    }
+
     @Override
     Outcome<byte[]> write(Message<C> value, Option<Charset> tableCharset) {
+        if (keepsUnreadable && value.fieldIds().contains(UNREADABLE.id())) {
+            return writeBlock(value);
+        }
         PacqSpec<C> nested = Objects.requireNonNull(forWriting.apply(value), "forWriting returned null");
         Outcome<byte[]> content = writeAsChild(nested, value);
         if (content.isFailure()) {

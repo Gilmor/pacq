@@ -16,6 +16,8 @@
 package dev.pacq.tlv.emv;
 
 import cz.gil.outcome.Outcome;
+import dev.pacq.ber.tlv.internal.BerTlvCodec;
+import dev.pacq.ber.tlv.internal.OctetForm;
 import dev.pacq.core.FieldKey;
 import dev.pacq.core.Message;
 import dev.pacq.core.MessageBuilder;
@@ -23,7 +25,6 @@ import dev.pacq.core.PacqBuf;
 import dev.pacq.core.PacqSpec;
 import dev.pacq.core.ParseResult;
 import dev.pacq.core.sensitivity.FieldSensitivity;
-import dev.pacq.tlv.emv.internal.ConstructedTagParser;
 
 import java.util.Map;
 import java.util.Objects;
@@ -35,9 +36,9 @@ import java.util.Objects;
  * {@link FieldKey} is scoped to.
  *
  * <p><strong>Design approach.</strong> {@code PacqSpec.parse} is a fixed, linear, declared-field
- * loop, while the tags of a BER-TLV stream are only known from the stream. {@link ConstructedTagParser}
- * therefore pre-scans the tag and length octets without consuming them, recursively for constructed
- * templates, and assembles a {@code PacqSpec<EmvBerTlvSpec>} for this one message: one field per
+ * loop, while the tags of a BER-TLV stream are only known from the stream. The BER-TLV reader of
+ * {@code pacq-ber-tlv} therefore pre-scans the tag and length octets without consuming them, recursively
+ * for constructed templates, and assembles a {@code PacqSpec<EmvBerTlvSpec>} for this one message: one field per
  * item, a {@code childFormat} field for a template. The <em>same</em> phantom type
  * ({@code EmvBerTlvSpec}) scopes the {@link FieldKey}s of every nesting level — a template's value is
  * itself a {@code Message<EmvBerTlvSpec>} — so every {@link EmvTags}/{@link EmvTemplates} constant
@@ -50,6 +51,9 @@ import java.util.Objects;
  * <p><strong>Repeated tags.</strong> A tag that comes again at the same level is the next occurrence of
  * its field: {@link Message#get} returns the first value, {@link Message#getAll} all of them in wire
  * order.
+ *
+ * <p><strong>Hex text.</strong> {@code parse}, {@code serialize} and {@code childSpec} of this class are for
+ * binary data. {@link #asHexText()} gives the same for data that comes as hex characters.
  *
  * <h2>Thread Safety</h2>
  * <p>Stateless — safe for concurrent use. Each {@link #parse(PacqBuf)}/{@link #serialize(Message)}
@@ -88,6 +92,16 @@ public final class EmvBerTlvSpec {
     }
 
     /**
+     * Returns the reader and writer of EMV data in hex text, where each octet is two hex characters in ASCII.
+     * The keys are those of {@link EmvTags} and {@link EmvTemplates} and the values are the same as in binary.
+     *
+     * @return the reader and writer; never {@code null}.
+     */
+    public static EmvHexText asHexText() {
+        return EmvHexText.INSTANCE;
+    }
+
+    /**
      * Parses a BER-TLV stream (one or more concatenated TLV items, recursively including any
      * constructed template's nested children) into a coverage-complete {@link ParseResult}.
      *
@@ -108,7 +122,7 @@ public final class EmvBerTlvSpec {
      */
     public static ParseResult<EmvBerTlvSpec> parse(PacqBuf buf) {
         Objects.requireNonNull(buf, "buf");
-        return ConstructedTagParser.parse(buf);
+        return BerTlvCodec.parse(buf, EmvDictionary.DEFAULT, OctetForm.BINARY);
     }
 
     /**
@@ -135,7 +149,7 @@ public final class EmvBerTlvSpec {
      */
     public static ParseResult<EmvBerTlvSpec> parse(PacqBuf buf, Map<String, FieldSensitivity> tagSensitivities) {
         Objects.requireNonNull(buf, "buf");
-        return ConstructedTagParser.parse(buf, tagSensitivities);
+        return BerTlvCodec.parse(buf, EmvDictionary.with(tagSensitivities), OctetForm.BINARY);
     }
 
     /**
@@ -165,7 +179,7 @@ public final class EmvBerTlvSpec {
      */
     public static Outcome<byte[]> serialize(Message<EmvBerTlvSpec> message) {
         Objects.requireNonNull(message, "message");
-        return ConstructedTagParser.serialize(message);
+        return BerTlvCodec.serialize(message, EmvDictionary.DEFAULT, OctetForm.BINARY);
     }
 
     /**
@@ -194,7 +208,7 @@ public final class EmvBerTlvSpec {
      */
     public static PacqSpec<EmvBerTlvSpec> childSpec(PacqBuf content) {
         Objects.requireNonNull(content, "content");
-        return ConstructedTagParser.childSpec(content);
+        return BerTlvCodec.childSpec(content, EmvDictionary.DEFAULT, OctetForm.BINARY);
     }
 
     /**
@@ -212,7 +226,7 @@ public final class EmvBerTlvSpec {
      */
     public static PacqSpec<EmvBerTlvSpec> childSpec(PacqBuf content, Map<String, FieldSensitivity> tagSensitivities) {
         Objects.requireNonNull(content, "content");
-        return ConstructedTagParser.childSpec(content, tagSensitivities);
+        return BerTlvCodec.childSpec(content, EmvDictionary.with(tagSensitivities), OctetForm.BINARY);
     }
 
     /**
@@ -228,6 +242,6 @@ public final class EmvBerTlvSpec {
      */
     public static PacqSpec<EmvBerTlvSpec> childSpec(Message<EmvBerTlvSpec> message) {
         Objects.requireNonNull(message, "message");
-        return ConstructedTagParser.childSpec(message);
+        return BerTlvCodec.childSpec(message, EmvDictionary.DEFAULT, OctetForm.BINARY);
     }
 }

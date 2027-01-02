@@ -56,6 +56,7 @@
         <module>pacq-bom</module>
         <module>pacq-core</module>
         <module>pacq-iso8583</module>
+        <module>pacq-ber-tlv</module>
         <module>pacq-tlv-emv</module>
         <module>pacq-trace-jackson</module>
         <module>pacq-test-fixtures</module>
@@ -192,6 +193,11 @@
             <dependency>
                 <groupId>dev.pacq</groupId>
                 <artifactId>pacq-iso8583</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>dev.pacq</groupId>
+                <artifactId>pacq-ber-tlv</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

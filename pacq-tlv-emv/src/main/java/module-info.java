@@ -17,11 +17,11 @@ module dev.pacq.tlv.emv {
     exports dev.pacq.tlv.emv;
 
     requires dev.pacq.core;
+    // Reads and writes BER-TLV; this module adds what the EMV tags mean.
+    requires dev.pacq.ber.tlv;
     requires io.vavr;
-    // Required because dev.pacq.core exports Layer<In,Out> methods returning cz.gil.outcome.Outcome
-    // (e.g. Layer#parse/#serialize) but itself declares a non-transitive "requires cz.gil.outcome"
-    // (pacq-core/module-info.java) — any module implementing Layer, like this one
-    // (ConstructedTagParser's TlvItemLayer), must read cz.gil.outcome directly.
+    // Required because EmvBerTlvSpec#serialize returns cz.gil.outcome.Outcome and dev.pacq.core itself
+    // declares a non-transitive "requires cz.gil.outcome" (pacq-core/module-info.java).
     // Not a new Maven dependency: outcome-core is already on this module's compile classpath
     // transitively via pacq-core's compile-scope dependency (pacq-core/pom.xml) — this line only
     // grants JPMS module readability.

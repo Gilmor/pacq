@@ -21,10 +21,10 @@ Fixes go into the latest release only.
 PACQ masks card data in the parse trace, that is in the printed tree and in the JSON. It is a help against card data in logs, not a guarantee:
 
 - What a field is comes from its number or tag. In a message with a wrong bitmap or length, card data can be read as another field and shown in clear.
-- Masking covers values. Field numbers, EMV tags, offsets and lengths are always shown, and in a `FieldTable` also the message type and the bitmap. In content that is not valid EMV data, bytes of a card number can be read as a tag and shown, also in a masked or hidden field.
+- Masking covers values. Field numbers, EMV and other BER-TLV tags, offsets and lengths are always shown, and in a `FieldTable` also the message type and the bitmap. In content that is not valid BER-TLV, bytes of a card number can be read as a tag and shown, also in a masked or hidden field.
 - A field of a `FieldTable` is masked unless its declaration says otherwise. What you declare with `FieldSensitivity.none()` is shown. With `BitmapWalker` or `PacqSpec` it is the opposite: a field is shown unless you censor it.
 - Of the EMV tags, 56, 57 and 9F6B are hidden, and 5A and 9F26 masked. In a field declared with `none()` every other tag is shown unless you set its sensitivity, for example the cardholder name 5F20, the expiry date 5F24, the track data 9F1F and 9F20, and PIN data 99.
-- A `custom` mask on a field with EMV data replaces the masking of 5A and 9F26 and can show a part of the card number. Use `none()`, `masked()` or `hidden()` there.
+- A `custom` mask on a field with EMV data replaces the masking of 5A and 9F26 and can show a part of the card number. On a field with a `BerTlvTable` it replaces the stars of its tags in the same way. Use `none()`, `masked()` or `hidden()` there.
 - `UnknownBytes.SHOWN` shows unread bytes in clear, also in a hidden field. It is for test environments only.
 - Values in a `Message` and the bytes of a written message are not masked or encrypted, and PACQ does not erase them from memory.
 

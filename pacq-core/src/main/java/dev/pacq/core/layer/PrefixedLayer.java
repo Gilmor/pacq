@@ -18,6 +18,7 @@ package dev.pacq.core.layer;
 import cz.gil.outcome.Outcome;
 import dev.pacq.core.PacqBuf;
 import io.vavr.collection.List;
+import io.vavr.control.Option;
 
 /**
  * A {@link Layer} that reads and writes the prefixes of its field itself, such as a length,
@@ -69,6 +70,11 @@ public interface PrefixedLayer<Out> extends Layer<PacqBuf, Out> {
             @Override
             public List<PrefixPart> prefixes(PacqBuf field) {
                 return self.prefixes(field);
+            }
+
+            @Override
+            public Option<String> displayText(C value) {
+                return composed.displayText(value);
             }
         };
     }

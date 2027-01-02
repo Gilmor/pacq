@@ -140,10 +140,12 @@ public record Trace(TraceNode root, boolean complete, Option<Integer> failurePoi
      *
      * <p>A leaf shows its value without the prefixes, by its effective sensitivity:
      * <ul>
-     *   <li>none: the decoded text when the value is text, else uppercase hex;</li>
+     *   <li>none: the text {@link dev.pacq.core.layer.Layer#displayText(Object)} gives for the value,
+     *       else uppercase hex;</li>
      *   <li>masked and hidden: as {@link FieldNode#displayValue(PacqBuf)};</li>
      *   <li>custom: what the handler returns, as text when the bytes of the value are the ASCII form
-     *       of its decoded text and the result is printable ASCII, else as uppercase hex.</li>
+     *       of its decoded text, or that form in hex characters, and the result is printable ASCII,
+     *       else as uppercase hex.</li>
      * </ul>
      * A container shows an empty value; its children show theirs.
      *
@@ -202,14 +204,33 @@ public record Trace(TraceNode root, boolean complete, Option<Integer> failurePoi
         if (effective == FieldSensitivity.none()) {
             return text;
         }
-        if (effective instanceof FieldSensitivity.Custom && isAsciiForm(node.rawValueBytes(source), text)) {
-            // The handler runs once: its result is rendered here, not projected again.
-            PacqBuf shown = node.displayBytes(source);
-            return isPrintableAscii(shown)
-                    ? new String(shown.getBytes(0, shown.readableBytes()), StandardCharsets.US_ASCII)
-                    : SensitivityProjection.projectValue(FieldSensitivity.none(), shown);
+        if (effective instanceof FieldSensitivity.Custom) {
+            PacqBuf value = node.rawValueBytes(source);
+            if (isAsciiForm(value, text) || isHexOfAsciiForm(value, text)) {
+                // The handler runs once: its result is rendered here, not projected again.
+                PacqBuf shown = node.displayBytes(source);
+                return isPrintableAscii(shown)
+                        ? new String(shown.getBytes(0, shown.readableBytes()), StandardCharsets.US_ASCII)
+                        : SensitivityProjection.projectValue(FieldSensitivity.none(), shown);
+            }
         }
         return node.displayValue(source);
+    }
+
+    /** Returns whether {@code value} is the ASCII form of {@code text} with each byte sent as two hex characters. */
+    private static boolean isHexOfAsciiForm(PacqBuf value, String text) {
+        if (value.readableBytes() != 2L * text.length()) {
+            return false;
+        }
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c >= 0x80
+                    || Character.digit(value.getUnsignedByte(2 * i), 16) != c >> 4
+                    || Character.digit(value.getUnsignedByte(2 * i + 1), 16) != (c & 0x0F)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean isAsciiForm(PacqBuf value, String text) {

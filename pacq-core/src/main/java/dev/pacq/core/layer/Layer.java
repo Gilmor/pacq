@@ -17,6 +17,7 @@ package dev.pacq.core.layer;
 
 import cz.gil.outcome.Outcome;
 import dev.pacq.core.PacqBuf;
+import io.vavr.control.Option;
 
 import java.util.Objects;
 
@@ -99,6 +100,21 @@ public interface Layer<In, Out> {
     Outcome<In> serialize(Out value, SerCtx ctx);
 
     /**
+     * Returns the text a trace shows for a value this layer has parsed, if the field is not sensitive.
+     * Without one the trace shows the bytes of the value in hex. By default only a {@code String} has one,
+     * itself. Override it when the bytes on the wire are not what people should read, such as
+     * bytes sent as hex characters.
+     *
+     * <p>The text is as sensitive as the value: a masked or hidden field does not show it.
+     *
+     * @param value the value {@link #parse(Object, ParseCtx)} returned; must not be {@code null}.
+     * @return the text, or none; never {@code null}.
+     */
+    default Option<String> displayText(Out value) {
+        return value instanceof String text ? Option.some(text) : Option.none();
+    }
+
+    /**
      * Composes this layer with {@code next}, producing a new layer spanning the full
      * {@code In → C} conversion.
      *
@@ -122,6 +138,9 @@ public interface Layer<In, Out> {
      * {@code Layer<Out, C>}, so composing a {@code Layer<A, B>} with a
      * {@code Layer<X, C>} where {@code X} is not {@code B} is a compile error, never
      * a runtime surprise.
+     *
+     * <p><strong>Display:</strong> {@link #displayText(Object)} of the result is the one of {@code next},
+     * which knows the value.
      *
      * <p>Composition is strictly linear. This is the ONLY composition operator —
      * no branching, no cross-field hook, no {@code childFormat}.
@@ -180,6 +199,11 @@ public interface Layer<In, Out> {
             public Outcome<In> serialize(C value, SerCtx ctx) {
                 // REVERSE order: next owns the outer boundary C → Out
                 return next.serialize(value, ctx).flatMap(out -> self.serialize(out, ctx));
+            }
+
+            @Override
+            public Option<String> displayText(C value) {
+                return next.displayText(value);
             }
         };
     }

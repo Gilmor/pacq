@@ -69,7 +69,12 @@
             <artifactId>pacq-test-fixtures</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- A nested format in a field, in tests only -->
+        <!-- Nested formats in a field, in tests only -->
+        <dependency>
+            <groupId>dev.pacq</groupId>
+            <artifactId>pacq-ber-tlv</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>dev.pacq</groupId>
             <artifactId>pacq-tlv-emv</artifactId>
