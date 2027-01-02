@@ -5,6 +5,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `pacq-iso8583`: `BcdField` declares a field of digits in packed BCD, with a fixed or variable number of digits, or as track 2 data.
+- `pacq-iso8583`: `FieldTable.Builder.messageType` sets a message type in packed BCD, and `lengthPrefixes` sets lengths in EBCDIC digits. Without them a table reads and writes ASCII as before.
+- `pacq-core`: `Layers.text` supports the EBCDIC code pages IBM037, IBM273, IBM500 and IBM1047, and so do `TextField`, `FieldTable` and `BerTlvTable`.
+
+### Changed
+
+- `pacq-iso8583`: the error of `TextField.digits()` says "digit", not "ASCII digit", because the field can be in EBCDIC.
+
 ## [0.2.0] - 2027-01-02
 
 ### Added

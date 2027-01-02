@@ -174,7 +174,8 @@ public final class BerTlvTable<S> {
      * shortest form.
      *
      * <p>A message that was parsed and not changed is written with the same bytes, undeclared tags included,
-     * except for a length that was not in its shortest form and lower-case hex text. A text that was read from a
+     * except for a length that was not in its shortest form, lower-case hex text, and the text byte {@code 0x25}
+     * in three EBCDIC code pages, see {@link Layers#text(int, Charset)}. A text that was read from a
      * byte above {@code 0x7F} without a code page, or from a byte the code page does not define, cannot be
      * written: that is an error.
      *

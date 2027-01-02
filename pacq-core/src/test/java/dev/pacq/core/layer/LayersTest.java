@@ -352,7 +352,9 @@ class LayersTest {
     @Test
     void test_text_everyCodePage_reads256CharactersAndWritesBackThoseItDefines() {
         java.util.Map<String, Integer> undefined = java.util.Map.of("US-ASCII", 128, "ISO-8859-1", 0, "ISO-8859-2", 0,
-                "ISO-8859-15", 0, "windows-1250", 5, "windows-1252", 5);
+                "ISO-8859-15", 0, "windows-1250", 5, "windows-1252", 5, "IBM037", 0, "IBM273", 0, "IBM500", 0,
+                "IBM1047", 0);
+        java.util.Set<String> twoLineFeeds = java.util.Set.of("IBM037", "IBM273", "IBM500");
         undefined.forEach((name, count) -> {
             java.nio.charset.Charset charset = java.nio.charset.Charset.forName(name);
             String text = Layers.text(256, charset).parse(PacqBuf.wrap(everyByte()), CTX_ZERO).get();
@@ -364,7 +366,8 @@ class LayersTest {
                 if (text.charAt(i) == 0xFFFD) {
                     assertFailureSer(written);
                 } else {
-                    assertThat(written.get().getUnsignedByte(0)).as("%s byte %d", name, i).isEqualTo(i);
+                    int expected = i == 0x25 && twoLineFeeds.contains(name) ? 0x15 : i;
+                    assertThat(written.get().getUnsignedByte(0)).as("%s byte %d", name, i).isEqualTo(expected);
                 }
             }
         });
@@ -380,6 +383,22 @@ class LayersTest {
     }
 
     @Test
+    void test_text_ebcdic_hasItsOwnBytesForLettersAndDigits() {
+        byte[] wire = {(byte) 0xC1, (byte) 0x81, (byte) 0xE9, (byte) 0x40, (byte) 0xF0, (byte) 0xF9, (byte) 0x4A};
+        java.util.Map<String, String> texts = java.util.Map.of("IBM037", "AaZ 09\u00A2", "IBM273", "AaZ 09\u00C4",
+                "IBM500", "AaZ 09[", "IBM1047", "AaZ 09\u00A2");
+
+        texts.forEach((name, text) -> {
+            Layer<PacqBuf, String> layer = Layers.text(7, java.nio.charset.Charset.forName(name));
+            assertSuccess(layer.parse(PacqBuf.wrap(wire), CTX_ZERO), text);
+            assertThat(layer.serialize(text, SER_CTX).get().getBytes(0, 7)).as(name).isEqualTo(wire);
+            assertThat(layer.displayText(text)).as(name).contains(text);
+            assertThat(assertFailureSer(layer.serialize("abc\u20ACdef", SER_CTX)).message())
+                    .contains("index 3").contains(name);
+        });
+    }
+
+    @Test
     void test_text_shortRead_returnsParseErrorAndLeavesTheReaderIndex() {
         PacqBuf buf = PacqBuf.wrap(new byte[] {'A', (byte) 0xE1});
 
@@ -390,7 +409,7 @@ class LayersTest {
 
     @Test
     void test_text_wrongArgument_throws() {
-        for (String refused : java.util.List.of("UTF-8", "UTF-16", "windows-1251", "ISO-8859-7")) {
+        for (String refused : java.util.List.of("UTF-8", "UTF-16", "windows-1251", "ISO-8859-7", "IBM930", "IBM01140")) {
             assertThatThrownBy(() -> Layers.text(1, java.nio.charset.Charset.forName(refused)))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(refused)
                     .hasMessageContaining("windows-1250");

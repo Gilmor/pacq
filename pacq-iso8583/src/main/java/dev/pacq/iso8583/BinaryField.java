@@ -20,9 +20,6 @@ import dev.pacq.core.PacqBuf;
 import dev.pacq.core.PacqSpec;
 import dev.pacq.core.layer.Layer;
 import dev.pacq.core.layer.Layers;
-import io.vavr.control.Option;
-
-import java.nio.charset.Charset;
 
 /**
  * A field of raw bytes, for example a PIN block. No code page applies to it.
@@ -38,13 +35,12 @@ public final class BinaryField extends FieldForm<byte[]> {
     /** The fixed or the largest length in bytes, without the prefix. */
     private final int length;
 
-    private final Layer<PacqBuf, byte[]> layer;
-
-    private BinaryField(int prefixDigits, int length, Layer<PacqBuf, byte[]> layer) {
+    private BinaryField(int prefixDigits, int length) {
         super(byte[].class);
         this.prefixDigits = prefixDigits;
         this.length = length;
-        this.layer = layer;
+        // Refuses a wrong argument here, not at the first message.
+        layer(prefixDigits, length, FieldTable.Settings.DEFAULT);
     }
 
     /**
@@ -55,11 +51,12 @@ public final class BinaryField extends FieldForm<byte[]> {
      * @throws IllegalArgumentException if {@code length} is negative.
      */
     public static BinaryField fixed(int length) {
-        return new BinaryField(0, length, Layers.fixedBytes(length));
+        return new BinaryField(0, length);
     }
 
     /**
-     * Returns a field of raw bytes behind their length in ASCII decimal digits.
+     * Returns a field of raw bytes behind their length in decimal digits, in ASCII unless the table says
+     * otherwise, see {@link FieldTable.Builder#lengthPrefixes(LengthEncoding)}.
      *
      * @param prefixDigits the number of prefix digits; must be in {@code [1, 9]}.
      * @param maxLength    the largest length in bytes; must not be negative or exceed what the prefix can
@@ -68,19 +65,28 @@ public final class BinaryField extends FieldForm<byte[]> {
      * @throws IllegalArgumentException if an argument is out of its range.
      */
     public static BinaryField variable(int prefixDigits, int maxLength) {
-        return new BinaryField(prefixDigits, maxLength,
-                new LlvarBinaryCodec.VarLenBinaryLayer(prefixDigits, maxLength));
+        if (prefixDigits < 1) {
+            throw new IllegalArgumentException("prefixDigits must be in [1, 9], got: " + prefixDigits);
+        }
+        return new BinaryField(prefixDigits, maxLength);
+    }
+
+    /** Returns the layer of raw bytes behind a length of {@code prefixDigits} digits, 0 for a fixed length. */
+    static Layer<PacqBuf, byte[]> layer(int prefixDigits, int length, FieldTable.Settings settings) {
+        return prefixDigits == 0
+                ? Layers.fixedBytes(length)
+                : new LlvarBinaryCodec.VarLenBinaryLayer(new LengthPrefix(prefixDigits, length, settings.lengths()));
     }
 
     @Override
     <S> int declare(PacqSpec.Builder<S> spec, FieldTable.Row<byte[]> row, PacqBuf message, int offset,
-                    Option<Charset> tableCharset) {
-        declareLayer(spec, row, layer);
-        return BitmapWalker.offsetBehind(message, offset, prefixDigits, length);
+                    FieldTable.Settings settings) {
+        declareLayer(spec, row, layer(prefixDigits, length, settings));
+        return LengthPrefix.offsetBehind(message, offset, prefixDigits, length, settings.lengths());
     }
 
     @Override
-    Outcome<byte[]> write(byte[] value, Option<Charset> tableCharset) {
-        return encode(layer, value);
+    Outcome<byte[]> write(byte[] value, FieldTable.Settings settings) {
+        return encode(layer(prefixDigits, length, settings), value);
     }
 }

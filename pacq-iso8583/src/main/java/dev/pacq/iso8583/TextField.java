@@ -59,7 +59,7 @@ public final class TextField extends FieldForm<String> {
         this.digitsOnly = digitsOnly;
         this.stripsAccents = stripsAccents;
         // Refuses a wrong argument here, not at the first message.
-        layer(Option.none());
+        layer(FieldTable.Settings.DEFAULT);
     }
 
     /**
@@ -74,7 +74,8 @@ public final class TextField extends FieldForm<String> {
     }
 
     /**
-     * Returns a text behind its length in ASCII decimal digits.
+     * Returns a text behind its length in decimal digits, in ASCII unless the table says otherwise, see
+     * {@link FieldTable.Builder#lengthPrefixes(LengthEncoding)}.
      *
      * @param prefixDigits the number of prefix digits; must be in {@code [1, 9]}.
      * @param maxLength    the largest length in bytes; must not be negative or exceed what the prefix can
@@ -90,7 +91,8 @@ public final class TextField extends FieldForm<String> {
     }
 
     /**
-     * Returns this form with its own code page. It wins over the one of the table.
+     * Returns this form with its own code page. It wins over the one of the table. It has no effect on the length
+     * in front of the text.
      *
      * @param codePage a code page that {@link Layers#text(int, Charset)} supports; must not be {@code null}.
      * @return the form with the code page.
@@ -152,21 +154,21 @@ public final class TextField extends FieldForm<String> {
 
     @Override
     <S> int declare(PacqSpec.Builder<S> spec, FieldTable.Row<String> row, PacqBuf message, int offset,
-                    Option<Charset> tableCharset) {
-        declareLayer(spec, row, layer(tableCharset));
-        return BitmapWalker.offsetBehind(message, offset, prefixDigits, length);
+                    FieldTable.Settings settings) {
+        declareLayer(spec, row, layer(settings));
+        return LengthPrefix.offsetBehind(message, offset, prefixDigits, length, settings.lengths());
     }
 
     @Override
-    Outcome<byte[]> write(String value, Option<Charset> tableCharset) {
+    Outcome<byte[]> write(String value, FieldTable.Settings settings) {
         String written = stripsAccents
-                ? AccentStripper.strip(value, charset.orElse(tableCharset).getOrElse(StandardCharsets.US_ASCII))
+                ? AccentStripper.strip(value, charset.orElse(settings.charset()).getOrElse(StandardCharsets.US_ASCII))
                 : value;
-        return encode(layer(tableCharset), written);
+        return encode(layer(settings), written);
     }
 
-    private Layer<PacqBuf, String> layer(Option<Charset> tableCharset) {
-        Option<Charset> used = charset.orElse(tableCharset);
+    private Layer<PacqBuf, String> layer(FieldTable.Settings settings) {
+        Option<Charset> used = charset.orElse(settings.charset());
         IntFunction<Layer<PacqBuf, String>> value = size -> {
             Layer<PacqBuf, String> text =
                     used.map(page -> Layers.text(size, page)).getOrElse(() -> Layers.text(size));
@@ -174,11 +176,12 @@ public final class TextField extends FieldForm<String> {
         };
         return prefixDigits == 0
                 ? value.apply(length)
-                : new LlvarCodec.VarLenTextLayer(prefixDigits, length, value);
+                : new LlvarCodec.VarLenTextLayer(new LengthPrefix(prefixDigits, length, settings.lengths()), value);
     }
 
     /**
-     * Refuses a text with anything but ASCII digits. One character is one byte in every supported code page.
+     * Refuses a text with anything but the characters '0' to '9', whatever bytes the code page has for them.
+     * One character is one byte in every supported code page.
      *
      * <h2>Thread Safety</h2>
      * <p>Immutable — safe for concurrent use.</p>
@@ -191,7 +194,7 @@ public final class TextField extends FieldForm<String> {
             int other = value.isSuccess() ? firstOther(value.get()) : -1;
             return other < 0
                     ? value
-                    : Outcome.failure(ParseError.of(ctx.absoluteOffset() + other, "ASCII digit '0'-'9'",
+                    : Outcome.failure(ParseError.of(ctx.absoluteOffset() + other, "digit '0'-'9'",
                             "another character"));
         }
 
@@ -202,7 +205,7 @@ public final class TextField extends FieldForm<String> {
             return other < 0
                     ? encoded
                     : Outcome.failure(SerializationError.of(
-                            "the character at index " + other + " is not an ASCII digit"));
+                            "the character at index " + other + " is not a digit '0'-'9'"));
         }
 
         private static int firstOther(String value) {

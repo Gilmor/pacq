@@ -371,7 +371,7 @@ class FieldTableWriteTest {
             // A character outside US-ASCII is refused by the code page before the digits are checked.
             assertThat(error).isEqualTo(other.charAt(0) > 0x7F
                     ? "serialize: field 2 (PAN): text(16): the character at index 5 is not in US-ASCII"
-                    : "serialize: field 2 (PAN): the character at index 5 is not an ASCII digit");
+                    : "serialize: field 2 (PAN): the character at index 5 is not a digit '0'-'9'");
         }
     }
 
@@ -382,7 +382,7 @@ class FieldTableWriteTest {
 
             ParseError error = result.error().get();
             assertThat(error.byteOffset()).isEqualTo(12 + 2 + 5);
-            assertThat(error.expected()).isEqualTo("ASCII digit '0'-'9' in field 2 (PAN)");
+            assertThat(error.expected()).isEqualTo("digit '0'-'9' in field 2 (PAN)");
             assertThat(error.observed()).isEqualTo("another character");
             assertThat(error.message()).contains("field 2 (PAN)").doesNotContain("4111")
                     .doesNotContain("0x").endsWith("observed another character");
@@ -554,7 +554,7 @@ class FieldTableWriteTest {
 
             assertThat(Iso8583Spec.parse(PacqBuf.wrap(wire)).error().get().byteOffset()).isEqualTo(wire.length - 1);
             assertThat(Iso8583Spec.serialize(empty.with(keys.get(i), "7".repeat(lengths[i] - 1) + "A"))
-                    .causeOption().get().message()).contains("not an ASCII digit").doesNotContain("77");
+                    .causeOption().get().message()).contains("not a digit").doesNotContain("77");
         }
     }
 

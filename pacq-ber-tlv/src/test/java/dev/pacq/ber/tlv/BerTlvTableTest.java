@@ -322,6 +322,18 @@ class BerTlvTableTest {
     }
 
     @Test
+    void test_text_inEbcdic_isReadAndWrittenBack() {
+        BerTlvTable<Receipt> table = BerTlvTable.<Receipt>builder(Receipt.MARKER)
+                .text(RECEIPT_NUMBER, "Receipt number").charset(Charset.forName("IBM273")).build();
+        byte[] wire = hex(item("81", "D9F1F7"));
+
+        Message<Receipt> message = parsed(table, wire).message().get();
+
+        assertThat(message.get(RECEIPT_NUMBER).get()).isEqualTo("R17");
+        assertThat(table.serialize(message).get()).isEqualTo(wire);
+    }
+
+    @Test
     void test_withCharset_andAsHexText_doNotChangeTheTable() {
         BerTlvTable<Receipt> table = BerTlvTable.<Receipt>builder(Receipt.MARKER)
                 .text(RECEIPT_NUMBER, "Receipt number").build();
