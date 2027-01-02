@@ -144,7 +144,8 @@ public final class FieldTable<S> {
 
     /**
      * Returns this table with another code page, for a partner that writes its texts in it. A field that
-     * declares its own code page keeps it.
+     * declares its own code page keeps it. The texts inside a {@link NestedField} do not get it: their format
+     * needs its own code page.
      *
      * @param codePage a code page that {@link Layers#text(int, Charset)} supports; must not be {@code null}.
      * @return the table with the code page; this one does not change.
@@ -376,7 +377,8 @@ public final class FieldTable<S> {
 
         /**
          * Sets the code page of every text field that does not declare its own. Without this call such a
-         * field is read as ISO 8859-1 and written as US-ASCII, see {@link Layers#text(int)}.
+         * field is read as ISO 8859-1 and written as US-ASCII, see {@link Layers#text(int)}. The texts inside
+         * a {@link NestedField} do not get it: their format needs its own code page.
          *
          * @param codePage a code page that {@link Layers#text(int, Charset)} supports; must not be
          *                 {@code null}.

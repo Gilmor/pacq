@@ -27,20 +27,20 @@ Maven:
 <dependency>
     <groupId>dev.pacq</groupId>
     <artifactId>pacq-iso8583</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
 </dependency>
 <dependency>
     <groupId>dev.pacq</groupId>
     <artifactId>pacq-tlv-emv</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
 </dependency>
 ```
 
 Gradle:
 
 ```groovy
-implementation 'dev.pacq:pacq-iso8583:0.1.0'
-implementation 'dev.pacq:pacq-tlv-emv:0.1.0'
+implementation 'dev.pacq:pacq-iso8583:0.2.0'
+implementation 'dev.pacq:pacq-tlv-emv:0.2.0'
 ```
 
 `pacq-tlv-emv` is needed only for EMV data.

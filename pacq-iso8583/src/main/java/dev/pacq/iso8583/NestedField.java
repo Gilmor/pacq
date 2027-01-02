@@ -57,6 +57,9 @@ import java.util.function.Function;
  * shows one node over them instead of what was read before the error. The next fields are read, and the block
  * is written back with the same bytes. A wrong or cut length of the field itself is still an error.
  *
+ * <p><strong>Code page.</strong> The one of the {@link FieldTable} is not passed to the nested format. Set it
+ * there too, in the spec that the two functions return.
+ *
  * <p><strong>Nesting.</strong> The message is level 1 and the content of the field level 2 of the depth limit
  * ({@link PacqSpec.Builder#withDepthLimit(int)}, 100 by default), for reading and for writing. So 98 EMV
  * templates fit inside each other in a field. A deeper content is an error in the content.

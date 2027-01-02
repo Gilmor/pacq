@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-02
+
 ### Added
 
 - `pacq-ber-tlv`: `BerTlvTable` declares the tags of your own BER-TLV content for reading and writing, with templates. `asHexText()` is for content sent as hex characters.
